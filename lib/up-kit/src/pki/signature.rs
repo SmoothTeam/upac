@@ -6,9 +6,7 @@
 use der::pem::LineEnding;
 use der::{Decode, DecodePem, Encode, EncodePem};
 
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-
-use rcgen::SigningKey;
+use ed25519_dalek::{Signature, Signer, Verifier, VerifyingKey};
 
 use x509_cert::Certificate;
 
@@ -61,14 +59,10 @@ pub struct HookSignature {
 
 impl HookSignature {
     pub fn sign(hook_bytes: &[u8], signing: &SigningIdentity) -> Result<Self, PkiError> {
-        let signature_bytes = signing.key_pair.sign(hook_bytes)?;
-
-        let signature = Signature::try_from(signature_bytes.as_slice()).map_err(|_| PkiError::Malformed)?;
-
         Ok(HookSignature {
             certificate_kind: CertificateKind::Hook,
-            certificate: signing.certificate.clone(),
-            signature,
+            certificate: signing.0.certificate.clone(),
+            signature: signing.0.signing_key.sign(hook_bytes),
         })
     }
 

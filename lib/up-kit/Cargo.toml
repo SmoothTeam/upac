@@ -41,13 +41,10 @@ sha2       = { workspace = true }
 tempfile   = { workspace = true, optional = true }
 toml       = { workspace = true }
 
-rcgen  = { version = "0.14.8", features = ["x509-parser", "pem"], optional = true }
-der    = { version = "0.8.1", features = ["pem"], optional = true }
-rustix = { version = "1.1.6", features = ["fs", "net"] }
-
-ed25519-dalek    = { version = "3.0.0", optional = true }
-rustls-pki-types = { version = "1.15.1", optional = true }
-x509-cert        = { version = "0.3.0", optional = true }
+der           = { version = "0.8.1", features = ["pem"], optional = true }
+ed25519-dalek = { version = "3.0.0", features = ["pkcs8", "pem"], optional = true }
+rustix        = { version = "1.1.6", features = ["fs", "net"] }
+x509-cert     = { version = "0.3.0", features = ["builder"], optional = true }
 
 [build-dependencies]
 toml = { workspace = true }
@@ -59,12 +56,6 @@ tree = ["dep:anyhow"]
 store = ["tree"]
 image = ["tree", "store"]
 sysroot = ["tree", "dep:tempfile", "rustix/mount", "rustix/thread"]
-pki = [
-    "dep:rcgen",
-    "dep:der",
-    "dep:ed25519-dalek",
-    "dep:rustls-pki-types",
-    "dep:x509-cert",
-]
+pki = ["dep:der", "dep:ed25519-dalek", "dep:x509-cert", "rustix/rand"]
 hooks = ["pki", "rustix/process"]
 locale = ["dep:clap", "dep:i18n-embed"]

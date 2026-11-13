@@ -64,6 +64,14 @@ file_name = ".hidden"
 symlink_xattr = "user.upac.symlink.hidden"
 line_separator = "\n"
 
+[pki.certificate]
+name_prefix = "CN="
+
+serial_length = 16
+root_path_length = 0
+not_before_year = 1975
+not_after_year = 4096
+
 [package.trigger]
 pre_install = "pre-install"
 post_install = "post-install"

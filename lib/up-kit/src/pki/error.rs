@@ -7,7 +7,12 @@ use std::array::TryFromSliceError;
 
 use der::Error as DerError;
 
-use rcgen::Error as RcgenError;
+use ed25519_dalek::pkcs8::Error as Pkcs8Error;
+
+use rustix::io::Errno;
+
+use x509_cert::builder::Error as BuilderError;
+use x509_cert::spki::Error as SpkiError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PkiError {
@@ -22,8 +27,26 @@ impl From<DerError> for PkiError {
     }
 }
 
-impl From<RcgenError> for PkiError {
-    fn from(_: RcgenError) -> Self {
+impl From<Pkcs8Error> for PkiError {
+    fn from(_: Pkcs8Error) -> Self {
+        PkiError::Malformed
+    }
+}
+
+impl From<SpkiError> for PkiError {
+    fn from(_: SpkiError) -> Self {
+        PkiError::Malformed
+    }
+}
+
+impl From<BuilderError> for PkiError {
+    fn from(_: BuilderError) -> Self {
+        PkiError::Generation
+    }
+}
+
+impl From<Errno> for PkiError {
+    fn from(_: Errno) -> Self {
         PkiError::Generation
     }
 }
