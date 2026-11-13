@@ -13,18 +13,16 @@ use nix::sched::{CloneFlags, unshare};
 
 use procfs::mounts;
 
-use self::deployment::SystemDeploy;
 use self::error::SysrootError;
 
+use crate::deploy::SystemDeploy;
 use crate::layout::sysroot::deployment::{
     CURRENT_LINK, CURRENT_LINK_STAGING, DEPLOYS_DIR, REPO_DIR, ROOT_DIR, SYSROOT_DIR, SYSROOT_ROOT_MODE,
 };
 use crate::tree::{Digest, Repo};
 
-pub mod deployment;
 pub mod error;
 pub mod fs;
-pub mod snapshot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SysrootMode {
@@ -43,7 +41,7 @@ impl From<SysrootMode> for MsFlags {
 
 pub struct Sysroot {
     repo: Repo,
-    deploys_dir: PathBuf,
+    pub(crate) deploys_dir: PathBuf,
 }
 
 impl Sysroot {

@@ -12,7 +12,11 @@ use self::error::ErrorKind;
 use self::ffi::CSlice;
 
 pub mod booter;
+#[cfg(feature = "sysroot")]
+pub mod config;
 pub mod decoder;
+#[cfg(feature = "sysroot")]
+pub mod deploy;
 pub mod entry;
 pub mod error;
 pub mod export;

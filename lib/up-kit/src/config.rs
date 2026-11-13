@@ -12,10 +12,9 @@ use tempfile::NamedTempFile;
 
 use xattr::FileExt;
 
-use super::deployment::SystemDeploy;
-use super::error::DeployError;
-
-use crate::layout::sysroot::snapshot::{DIGEST_XATTR, MESSAGE_XATTR};
+use crate::deploy::SystemDeploy;
+use crate::deploy::error::DeployError;
+use crate::layout::config::snapshot::{DIGEST_XATTR, MESSAGE_XATTR};
 use crate::tree::Digest;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

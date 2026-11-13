@@ -7,12 +7,14 @@ use std::fs::{File, create_dir, create_dir_all, read_dir, remove_dir_all, remove
 use std::io::ErrorKind as IoErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::Sysroot;
-use super::error::DeployError;
-use super::snapshot::ConfigSnapshot;
+use self::error::DeployError;
 
-use crate::layout::sysroot::deployment::{CONFIG_DIR, HISTORY_DIR, PINNED_FILE, UPPER_DIR, WORK_DIR};
+use crate::config::ConfigSnapshot;
+use crate::layout::deploy::deployment::{CONFIG_DIR, HISTORY_DIR, PINNED_FILE, UPPER_DIR, WORK_DIR};
+use crate::sysroot::Sysroot;
 use crate::tree::Digest;
+
+pub mod error;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemDeploy {

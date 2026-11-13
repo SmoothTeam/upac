@@ -130,14 +130,16 @@ repo_dir = "composefs"
 sysroot_dir = "state"
 current_link = "current"
 current_link_staging = "current.new"
-config_dir = "config"
-pinned_file = "pinned"
 
 sysroot_root_mode = 0o700
 
 [sysroot.fs]
 new_file_mode = 0o644
 
-[sysroot.snapshot]
+[deploy.deployment]
+config_dir = "config"
+pinned_file = "pinned"
+
+[config.snapshot]
 digest_xattr = "user.upac.snapshot.digest"
 message_xattr = "user.upac.snapshot.message"
