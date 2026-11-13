@@ -123,15 +123,15 @@ impl TransactionEntry {
 pub struct CConfigSnapshotEntry {
     pub struct_size: usize,
 
-    pub timestamp: u64,
+    pub timestamp: u128,
     pub digest: CSlice,
     #[optional]
     pub message: CSlice,
 }
 
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, PartialEq, Eq, RustToC, CTryToRust)]
 pub struct ConfigSnapshotEntry {
-    pub timestamp: u64,
+    pub timestamp: u128,
     pub digest: String,
     pub message: Option<String>,
 }

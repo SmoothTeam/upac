@@ -5,7 +5,10 @@
 
 use std::io::{Error as IoError, ErrorKind as IoErrorKind};
 
+use rustix::io::Errno;
+
 use crate::error::ErrorKind;
+use crate::tree::error::RepoError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeployError {
@@ -13,11 +16,25 @@ pub enum DeployError {
     AlreadyExists,
     InvalidSnapshot,
     Io(IoErrorKind),
+    Repository(RepoError),
+    System(Errno),
 }
 
 impl From<IoError> for DeployError {
     fn from(error: IoError) -> Self {
         DeployError::Io(error.kind())
+    }
+}
+
+impl From<RepoError> for DeployError {
+    fn from(error: RepoError) -> Self {
+        DeployError::Repository(error)
+    }
+}
+
+impl From<Errno> for DeployError {
+    fn from(errno: Errno) -> Self {
+        DeployError::System(errno)
     }
 }
 
@@ -28,6 +45,8 @@ impl From<DeployError> for ErrorKind {
             DeployError::AlreadyExists => ErrorKind::AlreadyExists,
             DeployError::InvalidSnapshot => ErrorKind::InvalidEntry,
             DeployError::Io(kind) => ErrorKind::from(IoError::from(kind)),
+            DeployError::Repository(error) => error.into(),
+            DeployError::System(_) => ErrorKind::Unexpected,
         }
     }
 }

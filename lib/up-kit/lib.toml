@@ -128,16 +128,25 @@ root_dir = "/"
 deploys_dir = "deploy"
 repo_dir = "composefs"
 sysroot_dir = "state"
-current_link = "current"
-current_link_staging = "current.new"
 
 sysroot_root_mode = 0o700
+
+# Named image refs live inside the composefs repository and keep their images alive through gc.
+[sysroot.refs]
+images_dir = "images"
+refs_dir = "images/refs"
+prefix = "upac/"
+current = "current"
+deploy_prefix = "upac/deploy/"
 
 [sysroot.fs]
 new_file_mode = 0o644
 
 [deploy.deployment]
 config_dir = "config"
+upper_dir = "upper"
+work_dir = "work"
+history_dir = "history"
 pinned_file = "pinned"
 
 [config.snapshot]

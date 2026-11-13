@@ -3,22 +3,22 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use std::fs::{DirEntry, Permissions, create_dir_all, read_dir, read_link, remove_file, rename, set_permissions};
-use std::io::{Error as IoError, ErrorKind as IoErrorKind};
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::ffi::OsStr;
+use std::fs::{Permissions, create_dir_all, set_permissions};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use nix::mount::{MsFlags, mount};
-use nix::sched::{CloneFlags, unshare};
-
-use procfs::mounts;
+use rustix::fs::{AtFlags, CWD, StatxAttributes, StatxFlags, statx};
+use rustix::io::Errno;
+use rustix::mount::{MountFlags, MountPropagationFlags, mount_change, mount_remount};
+use rustix::thread::{UnshareFlags, unshare_unsafe};
 
 use self::error::SysrootError;
 
 use crate::deploy::SystemDeploy;
-use crate::layout::sysroot::deployment::{
-    CURRENT_LINK, CURRENT_LINK_STAGING, DEPLOYS_DIR, REPO_DIR, ROOT_DIR, SYSROOT_DIR, SYSROOT_ROOT_MODE,
-};
+use crate::layout::sysroot::deployment::{DEPLOYS_DIR, REPO_DIR, ROOT_DIR, SYSROOT_DIR, SYSROOT_ROOT_MODE};
+use crate::layout::sysroot::refs::{CURRENT, DEPLOY_PREFIX, IMAGES_DIR, PREFIX, REFS_DIR};
+use crate::tree::error::RepoError;
 use crate::tree::{Digest, Repo};
 
 pub mod error;
@@ -30,11 +30,11 @@ pub enum SysrootMode {
     ReadWrite,
 }
 
-impl From<SysrootMode> for MsFlags {
+impl From<SysrootMode> for MountFlags {
     fn from(mode: SysrootMode) -> Self {
         match mode {
-            SysrootMode::ReadOnly => MsFlags::MS_RDONLY,
-            SysrootMode::ReadWrite => MsFlags::empty(),
+            SysrootMode::ReadOnly => MountFlags::RDONLY,
+            SysrootMode::ReadWrite => MountFlags::empty(),
         }
     }
 }
@@ -48,25 +48,19 @@ impl Sysroot {
     pub fn new(mode: SysrootMode) -> Result<Self, SysrootError> {
         let sysroot_path = Path::new(ROOT_DIR).join(SYSROOT_DIR);
 
-        if !mounts()?.iter().any(|entry| Path::new(&entry.fs_file) == sysroot_path) {
+        let is_mounted = match statx(CWD, &sysroot_path, AtFlags::empty(), StatxFlags::BASIC_STATS) {
+            Ok(status) => status.stx_attributes.contains(StatxAttributes::MOUNT_ROOT),
+            Err(Errno::NOENT) => false,
+            Err(errno) => return Err(errno.into()),
+        };
+
+        if !is_mounted {
             return Err(SysrootError::SysrootNotMounted);
         }
 
-        unshare(CloneFlags::CLONE_NEWNS)?;
-        mount(
-            None::<&str>,
-            ROOT_DIR,
-            None::<&str>,
-            MsFlags::MS_REC | MsFlags::MS_PRIVATE,
-            None::<&str>,
-        )?;
-        mount(
-            None::<&str>,
-            &sysroot_path,
-            None::<&str>,
-            MsFlags::MS_REMOUNT | MsFlags::MS_BIND | MsFlags::from(mode),
-            None::<&str>,
-        )?;
+        unsafe { unshare_unsafe(UnshareFlags::NEWNS) }?;
+        mount_change(ROOT_DIR, MountPropagationFlags::REC | MountPropagationFlags::PRIVATE)?;
+        mount_remount(&sysroot_path, MountFlags::BIND | MountFlags::from(mode), "")?;
 
         Self::open(&sysroot_path)
     }
@@ -88,12 +82,7 @@ impl Sysroot {
             return Err(SysrootError::DeploysDirNotFound);
         }
 
-        let repo_dir = root.join(REPO_DIR);
-        if !repo_dir.try_exists()? {
-            return Err(SysrootError::RepoDirNotFound);
-        }
-
-        let repo = Repo::open(&repo_dir)?;
+        let repo = Repo::open(&root.join(REPO_DIR))?;
 
         Ok(Self { repo, deploys_dir })
     }
@@ -103,18 +92,32 @@ impl Sysroot {
     }
 
     pub fn list(&self) -> Result<impl Iterator<Item = Result<SystemDeploy, SysrootError>>, SysrootError> {
-        Ok(read_dir(&self.deploys_dir)?.filter_map(|entry| self.deploy_entry(entry).transpose()))
+        let refs = self
+            .repo
+            .repository()
+            .list_image_refs(DEPLOY_PREFIX)
+            .map_err(RepoError::from)?;
+
+        Ok(refs.into_iter().map(|(deploy_name, _)| {
+            let digest = Digest::from_hex(&deploy_name).map_err(|_| SysrootError::InvalidDeploy)?;
+
+            Ok(SystemDeploy::open(self, digest)?)
+        }))
     }
 
     pub fn current(&self) -> Result<SystemDeploy, SysrootError> {
-        let target = match read_link(self.deploys_dir.join(CURRENT_LINK)) {
-            Ok(target) => target,
-            Err(error) if error.kind() == IoErrorKind::NotFound => return Err(SysrootError::PointerNotFound),
-            Err(error) => return Err(error.into()),
-        };
+        let (_, target) = self
+            .repo
+            .repository()
+            .list_image_refs(PREFIX)
+            .map_err(RepoError::from)?
+            .into_iter()
+            .find(|(name, _)| name == CURRENT)
+            .ok_or(SysrootError::PointerNotFound)?;
 
-        let digest = target
-            .to_str()
+        let digest = Path::new(&target)
+            .file_name()
+            .and_then(OsStr::to_str)
             .and_then(|deploy_name| Digest::from_hex(deploy_name).ok())
             .ok_or(SysrootError::InvalidPointer)?;
 
@@ -122,32 +125,14 @@ impl Sysroot {
     }
 
     pub fn set_current(&self, deploy: &SystemDeploy) -> Result<(), SysrootError> {
-        let staging_link = self.deploys_dir.join(CURRENT_LINK_STAGING);
-
-        match remove_file(&staging_link) {
-            Ok(()) => {}
-            Err(error) if error.kind() == IoErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-
-        symlink(deploy.digest().to_hex(), &staging_link)?;
-        rename(&staging_link, self.deploys_dir.join(CURRENT_LINK))?;
+        self.repo
+            .repository()
+            .symlink(
+                Path::new(REFS_DIR).join(PREFIX).join(CURRENT),
+                Path::new(IMAGES_DIR).join(deploy.digest().to_hex()),
+            )
+            .map_err(RepoError::from)?;
 
         Ok(())
-    }
-
-    fn deploy_entry(&self, entry: Result<DirEntry, IoError>) -> Result<Option<SystemDeploy>, SysrootError> {
-        let entry = entry?;
-        if !entry.file_type()?.is_dir() {
-            return Ok(None);
-        }
-
-        let digest = entry
-            .file_name()
-            .to_str()
-            .and_then(|deploy_name| Digest::from_hex(deploy_name).ok())
-            .ok_or(SysrootError::InvalidDeploy)?;
-
-        Ok(Some(SystemDeploy::open(self, digest)?))
     }
 }

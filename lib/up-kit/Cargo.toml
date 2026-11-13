@@ -44,7 +44,7 @@ toml       = { workspace = true }
 
 rcgen  = { version = "0.14.8", features = ["x509-parser", "pem"], optional = true }
 der    = { version = "0.8.1", features = ["pem"], optional = true }
-procfs = { version = "0.18.0", default-features = false, optional = true }
+rustix = { version = "1.1.6", features = ["fs", "mount", "thread"], optional = true }
 
 ed25519-dalek    = { version = "3.0.0", optional = true }
 hex              = { version = "0.4", optional = true }
@@ -52,7 +52,6 @@ rand             = { version = "0.10.2", optional = true }
 rustls-pki-types = { version = "1.15.1", optional = true }
 spki             = { version = "0.8.0", optional = true }
 x509-cert        = { version = "0.3.0", optional = true }
-xattr            = { version = "1.7.0", optional = true }
 
 [build-dependencies]
 toml = { workspace = true }
@@ -63,7 +62,7 @@ gpt = ["dep:gptman"]
 tree = ["dep:anyhow", "dep:hex"]
 store = ["tree"]
 image = ["tree", "store"]
-sysroot = ["tree", "dep:tempfile", "dep:procfs", "dep:xattr"]
+sysroot = ["tree", "dep:rustix", "dep:tempfile"]
 pki = [
     "dep:rcgen",
     "dep:der",

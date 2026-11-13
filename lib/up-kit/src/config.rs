@@ -5,58 +5,46 @@
 
 use std::ffi::OsStr;
 use std::path::Path;
-use std::str::from_utf8;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use rustix::buffer::spare_capacity;
+use rustix::fs::{XattrFlags, fsetxattr, getxattr, getxattr_query};
+use rustix::io::Errno;
 
 use tempfile::NamedTempFile;
 
-use xattr::FileExt;
-
 use crate::deploy::SystemDeploy;
 use crate::deploy::error::DeployError;
+use crate::entry::ConfigSnapshotEntry;
 use crate::layout::config::snapshot::{DIGEST_XATTR, MESSAGE_XATTR};
 use crate::tree::Digest;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConfigSnapshot {
-    timestamp: u128,
-    digest: Digest,
-    message: Option<String>,
-}
-
-impl ConfigSnapshot {
-    pub fn new(digest: Digest, message: Option<String>) -> Self {
+impl ConfigSnapshotEntry {
+    pub fn new(digest: &Digest, message: Option<String>) -> Self {
         Self {
             timestamp: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or(Duration::ZERO)
                 .as_nanos(),
-            digest,
+            digest: digest.to_hex(),
             message,
         }
     }
 
-    pub fn timestamp(&self) -> u128 {
-        self.timestamp
-    }
-
-    pub fn digest(&self) -> &Digest {
-        &self.digest
-    }
-
-    pub fn message(&self) -> Option<&str> {
-        self.message.as_deref()
-    }
-
     pub(crate) fn read(deploy: &SystemDeploy, record_name: &OsStr) -> Result<Self, DeployError> {
-        fn xattr_text(record: &Path, name: &str) -> Result<Option<String>, DeployError> {
-            xattr::get(record, name)?
-                .map(|value| {
-                    from_utf8(&value)
-                        .map(str::to_owned)
-                        .map_err(|_| DeployError::InvalidSnapshot)
-                })
-                .transpose()
+        fn read_xattr_text(record: &Path, name: &str) -> Result<Option<String>, DeployError> {
+            let size = match getxattr_query(record, name) {
+                Ok(size) => size,
+                Err(Errno::NODATA) => return Ok(None),
+                Err(errno) => return Err(errno.into()),
+            };
+
+            let mut value = Vec::with_capacity(size);
+            getxattr(record, name, spare_capacity(&mut value))?;
+
+            String::from_utf8(value)
+                .map(Some)
+                .map_err(|_| DeployError::InvalidSnapshot)
         }
 
         let record = deploy.history_dir().join(record_name);
@@ -66,23 +54,27 @@ impl ConfigSnapshot {
             .and_then(|record_name| record_name.parse().ok())
             .ok_or(DeployError::InvalidSnapshot)?;
 
-        let digest = xattr_text(&record, DIGEST_XATTR)?.ok_or(DeployError::InvalidSnapshot)?;
+        let digest = read_xattr_text(&record, DIGEST_XATTR)?.ok_or(DeployError::InvalidSnapshot)?;
+        Digest::from_hex(&digest).map_err(|_| DeployError::InvalidSnapshot)?;
 
         Ok(Self {
             timestamp,
-            digest: Digest::from_hex(&digest).map_err(|_| DeployError::InvalidSnapshot)?,
-            message: xattr_text(&record, MESSAGE_XATTR)?,
+            digest,
+            message: read_xattr_text(&record, MESSAGE_XATTR)?,
         })
     }
 
     pub(crate) fn write(&self, deploy: &SystemDeploy) -> Result<(), DeployError> {
         let record = NamedTempFile::new_in(deploy.dir())?;
-        record
-            .as_file()
-            .set_xattr(DIGEST_XATTR, self.digest.to_hex().as_bytes())?;
+        fsetxattr(
+            record.as_file(),
+            DIGEST_XATTR,
+            self.digest.as_bytes(),
+            XattrFlags::empty(),
+        )?;
 
         if let Some(message) = &self.message {
-            record.as_file().set_xattr(MESSAGE_XATTR, message.as_bytes())?;
+            fsetxattr(record.as_file(), MESSAGE_XATTR, message.as_bytes(), XattrFlags::empty())?;
         }
 
         record
