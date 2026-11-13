@@ -30,7 +30,6 @@ name = "upac_types"
 
 [dependencies]
 upac-lib-macro = { workspace = true }
-upac-lib-abi   = { workspace = true }
 
 gptman = { workspace = true, optional = true }
 

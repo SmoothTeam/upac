@@ -5,7 +5,6 @@ members = [
     "cli/up-sign",
     "cli/up-setup",
     "lib/up-kit/macro",
-    "lib/up-kit/abi",
     "lib/up-kit/pki",
     "lib/up-kit/types",
     "lib/up-kit/locale",
@@ -55,7 +54,6 @@ str_to_string = "warn"
 [workspace.dependencies]
 upac-lib-macro          = { path = "lib/up-kit/macro" }
 upac-lib-types          = { path = "lib/up-kit/types" }
-upac-lib-abi            = { path = "lib/up-kit/abi" }
 upac-lib-locale         = { path = "lib/up-kit/locale" }
 upac-lib-orchestrator   = { path = "lib/up-kit/orchestrator" }
 upac-lib-composefs      = { path = "lib/up-kit/composefs" }

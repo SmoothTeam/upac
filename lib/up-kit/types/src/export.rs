@@ -5,9 +5,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use upac_abi::error::CError;
-
-use crate::error::{Error, ErrorKind};
+use crate::error::{CError, Error, ErrorKind};
 use crate::request::Output;
 use crate::state::CommandState;
 

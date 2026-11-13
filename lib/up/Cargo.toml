@@ -32,7 +32,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 upac-lib-macro          = { workspace = true }
 upac-lib-types          = { workspace = true }
-upac-lib-abi            = { workspace = true }
 upac-lib-orchestrator   = { workspace = true }
 upac-lib-composefs      = { workspace = true }
 upac-lib-database       = { workspace = true }

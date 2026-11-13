@@ -72,7 +72,7 @@ fn check_empty(ident: &Ident, non_empty: bool) -> TokenStream2 {
     if non_empty {
         quote! {
             if self.#ident.len == 0 {
-                return Err(::upac_abi::error::AbiError::InvalidEntry);
+                return Err(crate::error::AbiError::InvalidEntry);
             }
         }
     } else {
@@ -125,7 +125,7 @@ fn validate_field_ptr(ident: &Ident, ptr: &TypePtr) -> TokenStream2 {
         quote! {
             unsafe {
                 if self.#ident.is_null() {
-                    return Err(::upac_abi::error::AbiError::InvalidEntry);
+                    return Err(crate::error::AbiError::InvalidEntry);
                 }
                 (*self.#ident).validate()?;
             }
@@ -144,7 +144,7 @@ fn validate_bitflags(ident: &Ident, field: &Field) -> SynResult<TokenStream2> {
 
     Ok(quote! {
         if self.#ident == 0 || self.#ident & !(#mask) != 0 {
-            return Err(::upac_abi::error::AbiError::InvalidEntry);
+            return Err(crate::error::AbiError::InvalidEntry);
         }
     })
 }
@@ -197,15 +197,15 @@ fn validate_field(field: &Field) -> TokenStream2 {
 fn validate_impl(name: &Ident, validations: &[TokenStream2]) -> TokenStream2 {
     quote! {
         impl #name {
-            pub unsafe fn validate(&self) -> Result<(), ::upac_abi::error::AbiError> {
-                crate::types::check_size::<#name>(self.struct_size)?;
+            pub unsafe fn validate(&self) -> Result<(), crate::error::AbiError> {
+                crate::ffi::check_size::<#name>(self.struct_size)?;
                 #(#validations)*
                 Ok(())
             }
         }
 
-        impl crate::types::CValidatable for #name {
-            unsafe fn validate(&self) -> Result<(), ::upac_abi::error::AbiError> {
+        impl crate::ffi::CValidatable for #name {
+            unsafe fn validate(&self) -> Result<(), crate::error::AbiError> {
                 unsafe { #name::validate(self) }
             }
         }

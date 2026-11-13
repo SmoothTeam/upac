@@ -7,23 +7,38 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use upac_abi::CVersion;
-use upac_abi::entry::{
-    CConfigSnapshotEntry, CDeployEntry, CDiffFileEntry, CDiffPackageEntry, CSearchFileEntry, CTransactionEntry,
-};
-use upac_abi::types::{COwned, CSlice, CVec};
-
-use upac_macro::{CTryToRust, RustToC};
+use upac_macro::{CFree, CNew, CTryToRust, CValidate, RustToC};
 
 use crate::error::ErrorKind;
-use crate::package::Version;
+use crate::ffi::{COwned, CSlice, CVec};
+use crate::package::{CVersion, Version};
 use crate::transaction::TransactionKind;
 use crate::{FileDiffKind, PackageDiffKind};
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CDiffFileEntry {
+    pub struct_size: usize,
+
+    pub path: CSlice,
+    pub kind: u8,
+}
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
 pub struct DiffFileEntry {
     pub path: String,
     pub kind: FileDiffKind,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CDiffPackageEntry {
+    pub struct_size: usize,
+
+    pub name: CSlice,
+    pub kind: u8,
+    pub version: CVersion,
+    pub files: CVec<CDiffFileEntry>,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
@@ -35,6 +50,16 @@ pub struct DiffPackageEntry {
     pub files: Vec<DiffFileEntry>,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CSearchFileEntry {
+    pub struct_size: usize,
+
+    pub path: CSlice,
+    pub package_name: CSlice,
+    pub is_user: bool,
+}
+
 #[derive(Debug, Clone, RustToC, CTryToRust)]
 pub struct SearchFileEntry {
     pub path: String,
@@ -42,11 +67,33 @@ pub struct SearchFileEntry {
     pub is_user: bool,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CDeployEntry {
+    pub struct_size: usize,
+
+    pub digest: CSlice,
+    pub pinned: bool,
+    pub current: bool,
+}
+
 #[derive(Debug, Clone, RustToC, CTryToRust)]
 pub struct DeployEntry {
     pub digest: String,
     pub pinned: bool,
     pub current: bool,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CTransactionEntry {
+    pub struct_size: usize,
+
+    pub timestamp: u128,
+    pub kind: u8,
+    pub subject: CSlice,
+    #[optional]
+    pub message: CSlice,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, RustToC, CTryToRust)]
@@ -69,6 +116,17 @@ impl TransactionEntry {
             message,
         }
     }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CConfigSnapshotEntry {
+    pub struct_size: usize,
+
+    pub timestamp: u64,
+    pub digest: CSlice,
+    #[optional]
+    pub message: CSlice,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]

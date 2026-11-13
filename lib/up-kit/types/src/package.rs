@@ -25,22 +25,27 @@ use serde::{Deserialize, Serialize};
 
 use sha2::{Digest, Sha256};
 
-use upac_abi::types::{COwned, CSlice, CVec};
-use upac_abi::{
-    CONSTRAINT_ANY, CONSTRAINT_EQUAL, CONSTRAINT_GREATER, CONSTRAINT_LESS, CPackageChecksum, CPackageDependency,
-    CPackageId, CPackageMeta, CPackageTrigger, CVersion,
-};
-
-use upac_macro::{CEnum, CTryToRust, RustToC};
+use upac_macro::{CEnum, CFree, CNew, CTryToRust, CValidate, RustToC};
 
 use crate::CancelToken;
 use crate::decoder::DecodeError;
 use crate::error::ErrorKind;
+use crate::ffi::{COwned, CSlice, CVec};
 use crate::layout::trigger::{POST_INSTALL, POST_REMOVE, POST_UPGRADE, PRE_INSTALL, PRE_REMOVE, PRE_UPGRADE};
+
+pub const OWNER_XATTR: &str = "user.upac.owner";
+pub const OWNER_SEPARATOR: &str = ":";
+
+pub const CONSTRAINT_LESS: u8 = 0b001;
+pub const CONSTRAINT_EQUAL: u8 = 0b010;
+pub const CONSTRAINT_GREATER: u8 = 0b100;
+pub const CONSTRAINT_ANY: u8 = CONSTRAINT_LESS | CONSTRAINT_EQUAL | CONSTRAINT_GREATER;
 
 pub type ObjectID = Sha256HashValue;
 
 pub type PackageFiles = Vec<PackageNode>;
+
+pub type CPackageChecksum = [u8; 32];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum VersionToken<'raw> {
@@ -264,6 +269,26 @@ impl PackageNode {
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CVersion {
+    pub struct_size: usize,
+
+    pub epoch: u32,
+    #[non_empty]
+    pub raw: CSlice,
+}
+
+impl Default for CVersion {
+    fn default() -> Self {
+        CVersion {
+            struct_size: size_of::<CVersion>(),
+            epoch: 0,
+            raw: CSlice::default(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, CTryToRust, RustToC, Serialize, Deserialize)]
 pub struct Version {
     pub epoch: u32,
@@ -399,6 +424,18 @@ impl TryFrom<&CPackageChecksum> for PackageChecksum {
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CPackageDependency {
+    pub struct_size: usize,
+
+    pub name: CSlice,
+    #[bitflags(CONSTRAINT_ANY)]
+    pub constraint: u8,
+    #[skip_if(constraint == CONSTRAINT_ANY)]
+    pub version: CVersion,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageDependency {
     pub name: String,
@@ -449,10 +486,67 @@ impl TryFrom<&CPackageDependency> for PackageDependency {
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CPackageTrigger {
+    pub struct_size: usize,
+
+    pub position: u8,
+    #[non_empty]
+    pub name: CSlice,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, CTryToRust, RustToC)]
 pub struct PackageTrigger {
     pub position: TriggerPosition,
     pub name: String,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CPackageMeta {
+    pub struct_size: usize,
+    pub name: CSlice,
+    pub version: CVersion,
+    pub arch: CSlice,
+
+    #[optional]
+    pub arch_sub: CSlice,
+    pub format: CSlice,
+    #[optional]
+    pub maintainer: CSlice,
+    #[optional]
+    pub description: CSlice,
+    #[optional]
+    pub license: CSlice,
+    #[optional]
+    pub url: CSlice,
+    pub checksum: CPackageChecksum,
+    pub installed_size: u64,
+
+    pub dependencies: CVec<CPackageDependency>,
+    pub triggers: CVec<CPackageTrigger>,
+}
+
+impl Default for CPackageMeta {
+    fn default() -> Self {
+        CPackageMeta {
+            struct_size: size_of::<CPackageMeta>(),
+            name: CSlice::default(),
+            version: CVersion::default(),
+            arch: CSlice::default(),
+            arch_sub: CSlice::default(),
+            format: CSlice::default(),
+            maintainer: CSlice::default(),
+            description: CSlice::default(),
+            license: CSlice::default(),
+            url: CSlice::default(),
+            checksum: CPackageChecksum::default(),
+            installed_size: 0,
+            dependencies: CVec::default(),
+            triggers: CVec::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, CTryToRust, RustToC, Serialize, Deserialize)]
@@ -475,6 +569,16 @@ pub struct PackageMeta {
     pub dependencies: Vec<PackageDependency>,
     #[serde(skip)]
     pub triggers: Vec<PackageTrigger>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CPackageId {
+    pub struct_size: usize,
+    pub name: CSlice,
+    pub arch: CSlice,
+    #[optional]
+    pub arch_sub: CSlice,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, CTryToRust, RustToC)]

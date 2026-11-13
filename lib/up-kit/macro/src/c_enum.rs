@@ -61,12 +61,12 @@ fn repr_type(attrs: &[Attribute]) -> Option<Ident> {
 fn c_enum_impl(name: &Ident, repr: &Ident, arms: &[TokenStream2]) -> TokenStream2 {
     quote! {
         impl TryFrom<#repr> for #name {
-            type Error = ::upac_abi::error::AbiError;
+            type Error = crate::error::AbiError;
 
-            fn try_from(value: #repr) -> Result<Self, ::upac_abi::error::AbiError> {
+            fn try_from(value: #repr) -> Result<Self, crate::error::AbiError> {
                 match value {
                     #(#arms)*
-                    _ => Err(::upac_abi::error::AbiError::InvalidEntry),
+                    _ => Err(crate::error::AbiError::InvalidEntry),
                 }
             }
         }

@@ -115,7 +115,7 @@ fn vec_from_c(ident: &Ident, segment: &PathSegment) -> TokenStream2 {
                 unsafe { value.#ident.as_slice() }
                     .iter()
                     .map(<&str>::try_from)
-                    .collect::<Result<Vec<_>, ::upac_abi::error::AbiError>>()?
+                    .collect::<Result<Vec<_>, crate::error::AbiError>>()?
             }
         };
     }
@@ -128,7 +128,7 @@ fn vec_from_c(ident: &Ident, segment: &PathSegment) -> TokenStream2 {
                     .iter()
                     .map(<&str>::try_from)
                     .map(|element| element.map(str::to_owned))
-                    .collect::<Result<Vec<_>, ::upac_abi::error::AbiError>>()?
+                    .collect::<Result<Vec<_>, crate::error::AbiError>>()?
             }
         },
         Some(name) if PRIMITIVES.contains(&name) => quote! {
