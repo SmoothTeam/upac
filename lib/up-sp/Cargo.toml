@@ -32,10 +32,7 @@ upac-lib-decoder-kit    = { workspace = true }
 upac-lib-booter-kit     = { workspace = true }
 upac-lib-types          = { workspace = true, features = ["gpt"] }
 upac-lib-macro          = { workspace = true }
-upac-lib-composefs      = { workspace = true }
-upac-lib-database       = { workspace = true }
-upac-lib-deploy         = { workspace = true }
-upac-lib-orchestrator   = { workspace = true }
+upac-lib-kit            = { workspace = true }
 
 composefs  = { workspace = true }
 nix        = { workspace = true }

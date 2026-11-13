@@ -5,7 +5,7 @@
 
 [package]
 name = "upac-lib-decoder-kit"
-description = "upac's package decoder kit: tools to turn a package archive into a tree and objects, and one decoder on the host side"
+description = "upac's package decoder kit: tools a decoder plugin uses to turn a package archive into a tree and objects"
 version.workspace = true
 
 edition.workspace = true
@@ -29,16 +29,11 @@ workspace = true
 name = "upac_decoder_kit"
 
 [dependencies]
-upac-lib-abi       = { workspace = true }
-upac-lib-composefs = { workspace = true }
 upac-lib-types     = { workspace = true }
 
-composefs  = { workspace = true }
-libloading = { workspace = true }
-nix        = { workspace = true }
-serde      = { workspace = true }
-tar        = { workspace = true }
-toml       = { workspace = true }
+composefs = { workspace = true }
+nix       = { workspace = true }
+tar       = { workspace = true }
 
 zerocopy = { version = "0.8" }
 

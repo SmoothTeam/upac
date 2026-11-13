@@ -4,16 +4,9 @@ members = [
     "cli/up",
     "cli/up-sign",
     "cli/up-setup",
+    "lib/up-kit",
     "lib/up-kit/macro",
-    "lib/up-kit/pki",
     "lib/up-kit/types",
-    "lib/up-kit/locale",
-    "lib/up-kit/composefs",
-    "lib/up-kit/database",
-    "lib/up-kit/deploy",
-    "lib/up-kit/hooks",
-    "lib/up-kit/image",
-    "lib/up-kit/orchestrator",
     "lib/up",
     "lib/up-sp",
     "plugin/boot/boot-kit",
@@ -52,21 +45,14 @@ dbg_macro = "warn"
 str_to_string = "warn"
 
 [workspace.dependencies]
+upac-lib-kit            = { path = "lib/up-kit" }
 upac-lib-macro          = { path = "lib/up-kit/macro" }
 upac-lib-types          = { path = "lib/up-kit/types" }
-upac-lib-locale         = { path = "lib/up-kit/locale" }
-upac-lib-orchestrator   = { path = "lib/up-kit/orchestrator" }
-upac-lib-composefs      = { path = "lib/up-kit/composefs" }
-upac-lib-database       = { path = "lib/up-kit/database" }
-upac-lib-deploy         = { path = "lib/up-kit/deploy" }
 upac-lib-decoder-kit    = { path = "plugin/decode/decode-kit" }
-upac-lib-hooks          = { path = "lib/up-kit/hooks" }
-upac-lib-image          = { path = "lib/up-kit/image" }
 upac-lib-booter-kit     = { path = "plugin/boot/boot-kit" }
 
 upac-lib = { path = "lib/up" }
 upac-lib-setup    = { path = "lib/up-sp" }
-upac-lib-pki      = { path = "lib/up-kit/pki" }
 
 i18n-embed    = { version = "0.16", features = ["fluent-system", "desktop-requester", "filesystem-assets"] }
 composefs-oci = { version = "0.10.0", features = ["composefs-boot", "boot", "tar"] }

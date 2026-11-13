@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: 2026 JustPav
+# SPDX-FileCopyrightText: 2026 SmoothTeam
+#
+# SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+
+[hooks.files]
+hook_extension = "hook"
+signature_extension = "sig"
+
+[hooks.steps]
+chroot_path = "."
+work_dir = "/"
+
+file_mode = 0o644
+
+[image.paths]
+root_dir = "/"
+cmp_dir = "cmp"
+package_config_dir = "etc"
+config_defaults_source_dir = "usr/etc"
+config_defaults_dir = "config-defaults"
+binary_dir = "binary"
+library_dir = "library"
+name_separator = "-"
+
+dir_mode = 0o755
+file_mode = 0o644
+link_mode = 0o777
+hash_length = 12
+
+[image.paths.path_dirs]
+bin = "usr/bin"
+sbin = "usr/sbin"
+
+[image.paths.library_dirs]
+lib = "usr/lib"
+lib64 = "usr/lib64"
+
+[image.base]
+dir_mode = 0o755
+link_mode = 0o777
+
+dirs = [
+    "cmp",
+    "cmp/usr",
+    "cmp/usr/bin",
+    "cmp/usr/etc",
+    "cmp/usr/lib",
+    "cmp/usr/lib64",
+    "cmp/etc",
+    "state",
+]
+
+[image.base.symlinks]
+usr = "/cmp/usr"
+etc = "/cmp/etc"
+bin = "/cmp/usr/bin"
+lib = "/cmp/usr/lib"
+lib64 = "/cmp/usr/lib64"
+sbin = "/cmp/usr/bin"
+
+[image.hidden]
+file_name = ".hidden"
+symlink_xattr = "user.upac.symlink.hidden"
+line_separator = "\n"
+
+# Name of the abstract Unix socket address upac uses to hold its exclusive
+# process lock (bind() on this address — a second concurrent upac gets
+# EADDRINUSE). Changing the name doesn't break on-disk data compatibility,
+# but a concurrently running old and new upac version stop seeing each other
+# as competitors.
+[stage.runtime]
+lock_address = "upac.lock"
+
+[store.node]
+separator = "-"
+file_prefix = "file"
+symlink_prefix = "symlink"
+dir_prefix = "dir"
+
+permission_mask = 0o7777
+
+[store.package]
+separator = ":"
+lossy_replacement = "_"
+
+[store.pkg]
+root_dir = "pkg"
+link_root = "/"
+forbidden_characters = "/\u0000"
+
+file_mode = 0o644
+dir_mode = 0o755
+link_mode = 0o777
+
+[store.meta]
+file_name = "meta"
+
+[store.trigger]
+file_prefix = "trigger:"
+xattr_prefix = "user.upac.trigger."
+
+[store.transaction]
+dir = "upac-tx"
+separator = ":"
+subject_xattr = "user.upac.tx.subject"
+message_xattr = "user.upac.tx.message"
+
+# sysroot_root_mode is the permission set of the physical partition's top directory: only root
+# may look into the deploys and the repository it holds.
+[sysroot.deployment]
+root_dir = "/"
+deploys_dir = "deploy"
+repo_dir = "composefs"
+sysroot_dir = "state"
+current_link = "current"
+current_link_staging = "current.new"
+config_dir = "config"
+pinned_file = "pinned"
+
+sysroot_root_mode = 0o700
+
+[sysroot.fs]
+new_file_mode = 0o644
+
+[sysroot.snapshot]
+digest_xattr = "user.upac.snapshot.digest"
+message_xattr = "user.upac.snapshot.message"

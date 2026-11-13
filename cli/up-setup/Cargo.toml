@@ -31,7 +31,7 @@ path = "src/main.rs"
 upac-lib-setup = { workspace = true }
 
 upac-lib-types  = { workspace = true }
-upac-lib-locale = { workspace = true }
+upac-lib-kit    = { workspace = true }
 
 colored       = { workspace = true }
 anyhow        = { workspace = true }

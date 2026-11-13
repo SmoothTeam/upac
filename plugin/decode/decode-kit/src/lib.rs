@@ -5,9 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
-use std::fs::File;
 use std::io::{Read, copy};
-use std::mem::MaybeUninit;
 use std::os::raw::c_void;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path};
@@ -16,60 +14,71 @@ use composefs::MAX_INLINE_CONTENT;
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::{Leaf, RegularFile};
 
-use libloading::Library;
-
 use nix::sys::stat::Mode;
 
 use tar::{Entry, EntryType};
 
-use zerocopy::{FromBytes, IntoBytes};
-
-use upac_abi::DECODER_ABI_VERSION;
-use upac_abi::request::{CDecodeRequest, CreateFileFn, FinishFileFn};
-use upac_abi::response::CDecodeResponse;
-use upac_abi::{OWNER_SEPARATOR, OWNER_XATTR};
+use zerocopy::FromBytes;
 
 use upac_composefs::tree::entry::TreeEntry;
-use upac_composefs::{ObjectID, Repo};
 
-use upac_types::decoder::{DecodeError, ObjectFile, plugin_result, plugin_status};
-use upac_types::request::DecodeRequest;
-use upac_types::response::DecodeResponse;
-use upac_types::{CancelToken, PackageChecksum};
+use upac_types::decoder::{DecodeError, ObjectFile, PackageTrigger};
+use upac_types::package::{OWNER_SEPARATOR, OWNER_XATTR, ObjectID};
+use upac_types::request::{CDecodeRequest, CreateFileFn, DecodeRequest, FinishFileFn, Output};
+use upac_types::{PLUGIN_SUCCESS_STATUS, PackageDependency, PackageMeta};
 
-use self::error::DecoderError;
 use self::layout::owners::ROOT as ROOT_OWNER;
 use self::layout::tar::XATTR_PREFIX;
-use self::manifest::DecoderManifest;
 
-pub mod error;
 mod layout {
     include!(concat!(env!("OUT_DIR"), "/layout.rs"));
 }
-pub mod manifest;
 
-macro_rules! load_symbol {
-    ($library:expr, $name:literal) => {
-        unsafe { load_symbol(&$library, $name)? }
+/// # Safety
+/// `request`, if non-null, must point to a valid, writable `CDecodeRequest` whose output fields are empty, for
+/// the duration of the call.
+#[allow(clippy::type_complexity)]
+pub unsafe fn decode_package(
+    request: *mut CDecodeRequest,
+    decode: impl FnOnce(
+        &DecodeRequest<'_>,
+        &ObjectStore,
+    ) -> Result<(PackageMeta, String, Vec<PackageDependency>, Vec<PackageTrigger>), DecodeError>,
+) -> i32 {
+    let Some(borrowed_request) = (unsafe { request.as_ref() }) else {
+        return DecodeError::InvalidRequest.into();
     };
+
+    let decoded = DecodeRequest::try_from(borrowed_request)
+        .map_err(DecodeError::from)
+        .and_then(|decode_request| {
+            decode_request
+                .checksum
+                .verify(Path::new(decode_request.package_path), decode_request.cancel_token)?;
+
+            let objects = ObjectStore::new(
+                decode_request.create_file,
+                decode_request.finish_file,
+                decode_request.store_ctx,
+            );
+
+            decode(&decode_request, &objects)
+        });
+
+    match decoded {
+        Ok(output) => {
+            unsafe { (*request).write_output(output) };
+
+            PLUGIN_SUCCESS_STATUS
+        }
+        Err(error) => error.into(),
+    }
 }
-
-pub type DecodePluginAbiVersionFn = unsafe extern "C" fn() -> u32;
-
-pub type DecodeFn = unsafe extern "C" fn(request: *const CDecodeRequest, response_out: *mut CDecodeResponse) -> i32;
 
 pub struct ObjectStore {
     create_file: CreateFileFn,
     finish_file: FinishFileFn,
     store_ctx: *mut c_void,
-}
-
-pub struct Decoder {
-    format: String,
-    extensions: Vec<String>,
-    decode: DecodeFn,
-
-    _library: Library,
 }
 
 impl ObjectStore {
@@ -91,7 +100,9 @@ impl ObjectStore {
 
         let mut fd = 0;
         let status = unsafe { (self.create_file)(self.store_ctx, &mut fd) };
-        plugin_result::<DecodeError>(status).map_err(|error| error.unwrap_or(DecodeError::Io))?;
+        if status != PLUGIN_SUCCESS_STATUS {
+            return Err(DecodeError::try_from(status).unwrap_or(DecodeError::Io));
+        }
 
         let mut file = unsafe { ObjectFile::from_raw(fd) }.map_err(|_| DecodeError::Io)?;
 
@@ -101,7 +112,9 @@ impl ObjectStore {
 
         let mut object_id = [0u8; 32];
         let status = unsafe { (self.finish_file)(self.store_ctx, i32::from(file), size, &mut object_id) };
-        plugin_result::<DecodeError>(status).map_err(|error| error.unwrap_or(DecodeError::Io))?;
+        if status != PLUGIN_SUCCESS_STATUS {
+            return Err(DecodeError::try_from(status).unwrap_or(DecodeError::Io));
+        }
 
         let object_id = ObjectID::read_from_bytes(&object_id).map_err(|_| DecodeError::Io)?;
 
@@ -142,8 +155,15 @@ impl ObjectStore {
 
             let mut xattrs = BTreeMap::new();
 
-            if let (Some(user), Some(group)) = (user, group) {
-                insert_owner(&mut xattrs, &user, &group);
+            if let (Some(user), Some(group)) = (user, group)
+                && !user.is_empty()
+                && !group.is_empty()
+                && !(user == ROOT_OWNER && group == ROOT_OWNER)
+            {
+                xattrs.insert(
+                    Box::from(OsStr::new(OWNER_XATTR)),
+                    Box::from(format!("{user}{OWNER_SEPARATOR}{group}").as_bytes()),
+                );
             }
 
             if let Some(extensions) = entry.pax_extensions()? {
@@ -178,11 +198,17 @@ impl ObjectStore {
         let stat = read_stat(entry)?;
 
         let content = match entry_type {
-            EntryType::Directory => return write_tree_entry(dumpfile, TreeEntry::Directory(path, stat)),
+            EntryType::Directory => {
+                return TreeEntry::Directory(path, stat)
+                    .write(dumpfile)
+                    .map_err(|_| DecodeError::MalformedMetadata);
+            }
             EntryType::Link => {
                 let original = entry.link_name()?.ok_or(DecodeError::MalformedMetadata)?;
 
-                return write_tree_entry(dumpfile, TreeEntry::HardLink(path, original.into_owned()));
+                return TreeEntry::HardLink(path, original.into_owned())
+                    .write(dumpfile)
+                    .map_err(|_| DecodeError::MalformedMetadata);
             }
             EntryType::Regular | EntryType::Continuous => LeafContent::Regular(match content {
                 Some(mut content) => {
@@ -206,138 +232,8 @@ impl ObjectStore {
             _ => return Ok(()),
         };
 
-        write_tree_entry(dumpfile, TreeEntry::Leaf(path, Leaf { stat, content }))
+        TreeEntry::Leaf(path, Leaf { stat, content })
+            .write(dumpfile)
+            .map_err(|_| DecodeError::MalformedMetadata)
     }
-}
-
-impl Decoder {
-    pub fn load(manifest: &DecoderManifest) -> Result<Self, DecoderError> {
-        let library = unsafe { Library::new(&manifest.library) }.map_err(|_| DecoderError::Load)?;
-
-        let abi_version: DecodePluginAbiVersionFn = load_symbol!(library, "decode_abi_version");
-        let decode: DecodeFn = load_symbol!(library, "decode");
-
-        let got_abi_version = unsafe { abi_version() };
-        if got_abi_version != DECODER_ABI_VERSION {
-            return Err(DecoderError::AbiMismatch {
-                got: got_abi_version,
-                expected: DECODER_ABI_VERSION,
-            });
-        }
-
-        Ok(Decoder {
-            format: manifest.format.clone(),
-            extensions: manifest.extensions.clone(),
-            decode,
-            _library: library,
-        })
-    }
-
-    pub fn format(&self) -> &str {
-        &self.format
-    }
-
-    pub fn matches(&self, file_name: &str) -> bool {
-        self.extensions.iter().any(|extension| {
-            file_name
-                .strip_suffix(extension.as_str())
-                .is_some_and(|stem| stem.ends_with('.'))
-        })
-    }
-
-    pub fn decode(
-        &self, package_path: &Path, repo: &Repo, cancel: &CancelToken,
-    ) -> Result<DecodeResponse, DecoderError> {
-        unsafe extern "C" fn create_file(store_ctx: *mut c_void, fd_out: *mut i32) -> i32 {
-            fn create(store_ctx: *mut c_void, fd_out: *mut i32) -> Result<(), DecodeError> {
-                let repo = unsafe { store_ctx.cast::<Repo>().as_ref() }.ok_or(DecodeError::InvalidRequest)?;
-
-                if fd_out.is_null() {
-                    return Err(DecodeError::InvalidRequest);
-                }
-
-                let file = repo.repository().create_object_tmpfile().map_err(|_| DecodeError::Io)?;
-
-                unsafe { fd_out.write(i32::from(ObjectFile::from(File::from(file)))) };
-
-                Ok(())
-            }
-
-            plugin_status(create(store_ctx, fd_out))
-        }
-
-        unsafe extern "C" fn finish_file(
-            store_ctx: *mut c_void, fd: i32, size: u64, object_id_out: *mut [u8; 32],
-        ) -> i32 {
-            fn finish(
-                store_ctx: *mut c_void, fd: i32, size: u64, object_id_out: *mut [u8; 32],
-            ) -> Result<(), DecodeError> {
-                let file = unsafe { ObjectFile::from_raw(fd) }
-                    .map_err(|_| DecodeError::InvalidRequest)?
-                    .into_file();
-
-                let repo = unsafe { store_ctx.cast::<Repo>().as_ref() }.ok_or(DecodeError::InvalidRequest)?;
-
-                if object_id_out.is_null() {
-                    return Err(DecodeError::InvalidRequest);
-                }
-
-                let (object_id, _method) = repo
-                    .repository()
-                    .finalize_object_tmpfile(file, size)
-                    .map_err(|_| DecodeError::Io)?;
-                let object_id = <[u8; 32]>::try_from(object_id.as_bytes()).map_err(|_| DecodeError::Io)?;
-
-                unsafe { object_id_out.write(object_id) };
-
-                Ok(())
-            }
-
-            plugin_status(finish(store_ctx, fd, size, object_id_out))
-        }
-
-        let checksum = PackageChecksum::compute(package_path, cancel)?;
-
-        let request: CDecodeRequest = DecodeRequest {
-            package_path: package_path.to_str().ok_or(DecoderError::InvalidPath)?,
-            checksum,
-            create_file,
-            finish_file,
-            store_ctx: (repo as *const Repo).cast_mut().cast::<c_void>(),
-            cancel_token: cancel,
-        }
-        .into();
-
-        let mut response = MaybeUninit::<CDecodeResponse>::uninit();
-
-        let status = unsafe { (self.decode)(&request, response.as_mut_ptr()) };
-        unsafe { request.free() };
-
-        plugin_result(status).map_err(|error| error.map_or(DecoderError::InvalidResponse, DecoderError::Failed))?;
-
-        let response = unsafe { response.assume_init() };
-
-        Ok(DecodeResponse::try_from(&response)?)
-    }
-}
-
-pub fn insert_owner(xattrs: &mut BTreeMap<Box<OsStr>, Box<[u8]>>, user: &str, group: &str) {
-    if user.is_empty() || group.is_empty() || (user == ROOT_OWNER && group == ROOT_OWNER) {
-        return;
-    }
-
-    xattrs.insert(
-        Box::from(OsStr::new(OWNER_XATTR)),
-        Box::from(format!("{user}{OWNER_SEPARATOR}{group}").as_bytes()),
-    );
-}
-
-pub fn write_tree_entry(dumpfile: &mut String, tree_entry: TreeEntry) -> Result<(), DecodeError> {
-    tree_entry.write(dumpfile).map_err(|_| DecodeError::MalformedMetadata)
-}
-
-unsafe fn load_symbol<Symbol: Copy>(library: &Library, name: &str) -> Result<Symbol, DecoderError> {
-    unsafe { library.get::<Symbol>(name.as_bytes()) }
-        .map(|symbol| *symbol)
-        .map_err(|_| DecoderError::Symbol)
 }
