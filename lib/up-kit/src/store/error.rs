@@ -10,6 +10,7 @@ use crate::tree::error::RepoError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DatabaseError {
     InvalidNodeId,
+    InvalidStorage,
     InvalidMeta,
     InvalidTriggers,
     InvalidTransaction,
@@ -28,6 +29,7 @@ impl From<DatabaseError> for ErrorKind {
     fn from(error: DatabaseError) -> Self {
         match error {
             DatabaseError::InvalidNodeId
+            | DatabaseError::InvalidStorage
             | DatabaseError::InvalidMeta
             | DatabaseError::InvalidTriggers
             | DatabaseError::InvalidTransaction

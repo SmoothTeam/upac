@@ -9,7 +9,7 @@ use super::{CRequestBase, RequestBase};
 
 use crate::error::ErrorKind;
 use crate::ffi::{COwned, CSlice, CVec};
-use crate::package::{CPackageId, PackageId};
+use crate::package::{CStorageId, StorageId};
 
 #[repr(C)]
 #[derive(Clone, Copy, CFree, CNew, CValidate)]
@@ -71,7 +71,7 @@ pub struct CUninstallRequest {
     #[optional]
     pub message: CSlice,
 
-    pub packages: CVec<CPackageId>,
+    pub packages: CVec<CStorageId>,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
@@ -81,7 +81,7 @@ pub struct UninstallRequest<'data> {
     pub subject: &'data str,
     pub message: Option<&'data str>,
 
-    pub packages: Vec<PackageId>,
+    pub packages: Vec<StorageId>,
 }
 
 #[repr(C)]

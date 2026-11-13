@@ -72,6 +72,10 @@ root_path_length = 0
 not_before_year = 1975
 not_after_year = 4096
 
+[package.hook]
+name_prefix = "hook-"
+arch = "any"
+
 [package.trigger]
 pre_install = "pre-install"
 post_install = "post-install"

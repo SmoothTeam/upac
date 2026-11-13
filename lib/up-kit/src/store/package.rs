@@ -11,7 +11,7 @@ use std::str::from_utf8;
 use composefs::generic_tree::{LeafContent, LeafId, Stat};
 use composefs::tree::RegularFile;
 
-use crate::package::{PackageId, PackageMeta, PackageTrigger, TriggerPosition};
+use crate::package::{PackageMeta, PackageTrigger, StorageId, TriggerPosition};
 
 use super::error::DatabaseError;
 use super::{PackageNodeId, PackageNodeKind};
@@ -35,11 +35,28 @@ impl<'tree> PackageStore<TreeView<'tree>> {
         Self { tree }
     }
 
-    pub fn contains(&self, package: &PackageId) -> bool {
+    pub fn contains(&self, package: &StorageId) -> bool {
         self.tree.check(Self::package_directory(package))
     }
 
-    pub fn list(&self, repo: &Repo) -> Result<Vec<PackageMeta>, DatabaseError> {
+    pub fn storages(&self) -> Result<Vec<StorageId>, DatabaseError> {
+        fn parse_directory_name(directory_name: &OsStr) -> Result<StorageId, DatabaseError> {
+            let mut components = directory_name
+                .to_str()
+                .ok_or(DatabaseError::InvalidStorage)?
+                .split(PACKAGE_SEPARATOR);
+
+            let (Some(name), Some(arch)) = (components.next(), components.next()) else {
+                return Err(DatabaseError::InvalidStorage);
+            };
+
+            Ok(StorageId {
+                name: name.to_owned(),
+                arch: arch.to_owned(),
+                arch_sub: components.next().map(str::to_owned),
+            })
+        }
+
         if !self.tree.check(ROOT_DIR) {
             return Ok(Vec::new());
         }
@@ -48,11 +65,31 @@ impl<'tree> PackageStore<TreeView<'tree>> {
             .list(ROOT_DIR)?
             .into_iter()
             .filter(|directory_name| *directory_name != OsStr::new(TRANSACTION_DIR))
-            .map(|directory_name| self.read_meta(repo, &Path::new(ROOT_DIR).join(directory_name)))
+            .map(parse_directory_name)
             .collect()
     }
 
-    pub fn meta(&self, repo: &Repo, package: &PackageId) -> Result<Option<PackageMeta>, DatabaseError> {
+    pub fn list(&self, repo: &Repo) -> Result<Vec<PackageMeta>, DatabaseError> {
+        self.storages()?
+            .into_iter()
+            .filter(|storage| !self.is_hook(storage))
+            .map(|storage| self.read_meta(repo, &Self::package_directory(&storage)))
+            .collect()
+    }
+
+    pub fn hooks(&self) -> Result<Vec<StorageId>, DatabaseError> {
+        Ok(self
+            .storages()?
+            .into_iter()
+            .filter(|storage| self.is_hook(storage))
+            .collect())
+    }
+
+    pub fn is_hook(&self, storage: &StorageId) -> bool {
+        self.contains(storage) && !self.tree.check(Self::package_directory(storage).join(META_FILE_NAME))
+    }
+
+    pub fn meta(&self, repo: &Repo, package: &StorageId) -> Result<Option<PackageMeta>, DatabaseError> {
         let directory = Self::package_directory(package);
 
         if !self.tree.check(&directory) {
@@ -62,7 +99,7 @@ impl<'tree> PackageStore<TreeView<'tree>> {
         self.read_meta(repo, &directory).map(Some)
     }
 
-    pub fn nodes(&self, package: &PackageId) -> Result<Vec<PackageNodeId>, DatabaseError> {
+    pub fn nodes(&self, package: &StorageId) -> Result<Vec<PackageNodeId>, DatabaseError> {
         self.tree
             .list(Self::package_directory(package))?
             .into_iter()
@@ -74,7 +111,7 @@ impl<'tree> PackageStore<TreeView<'tree>> {
             .collect()
     }
 
-    pub fn node_leaf(&self, package: &PackageId, node: &PackageNodeId) -> Result<LeafId, DatabaseError> {
+    pub fn node_leaf(&self, package: &StorageId, node: &PackageNodeId) -> Result<LeafId, DatabaseError> {
         if node.kind() == PackageNodeKind::Dir {
             return Err(DatabaseError::NodeKindMismatch);
         }
@@ -90,7 +127,7 @@ impl<'tree> PackageStore<TreeView<'tree>> {
         Ok(parent.leaf_id(name).map_err(RepoError::from)?)
     }
 
-    pub fn node_directory(&self, package: &PackageId, node: &PackageNodeId) -> Result<PathBuf, DatabaseError> {
+    pub fn node_directory(&self, package: &StorageId, node: &PackageNodeId) -> Result<PathBuf, DatabaseError> {
         let path = Self::package_directory(package).join(node.to_string());
 
         if node.kind() != PackageNodeKind::Dir {
@@ -153,14 +190,14 @@ impl<'tree> PackageStore<&'tree mut TreeBuilder> {
         Ok(())
     }
 
-    pub fn create(&mut self, package: &PackageId) -> Result<(), DatabaseError> {
+    pub fn create(&mut self, package: &StorageId) -> Result<(), DatabaseError> {
         self.tree
             .insert_dir(Self::package_directory(package), Self::stat(DIR_MODE, BTreeMap::new()))?;
 
         Ok(())
     }
 
-    pub fn insert(&mut self, package: &PackageId, node: &PackageNodeId, place: &Path) -> Result<(), DatabaseError> {
+    pub fn insert(&mut self, package: &StorageId, node: &PackageNodeId, place: &Path) -> Result<(), DatabaseError> {
         let path = Self::package_directory(package).join(node.to_string());
 
         match node.kind() {
@@ -179,7 +216,7 @@ impl<'tree> PackageStore<&'tree mut TreeBuilder> {
         Ok(())
     }
 
-    pub fn set_meta(&mut self, repo: &Repo, package: &PackageId, meta: &PackageMeta) -> Result<(), DatabaseError> {
+    pub fn set_meta(&mut self, repo: &Repo, package: &StorageId, meta: &PackageMeta) -> Result<(), DatabaseError> {
         let directory = Self::package_directory(package);
 
         let content = toml::to_string(meta).map_err(|_| DatabaseError::InvalidMeta)?;
@@ -219,7 +256,7 @@ impl<'tree> PackageStore<&'tree mut TreeBuilder> {
         Ok(())
     }
 
-    pub fn remove(&mut self, package: &PackageId) -> Result<(), DatabaseError> {
+    pub fn remove(&mut self, package: &StorageId) -> Result<(), DatabaseError> {
         self.tree.remove(Self::package_directory(package))?;
 
         Ok(())
@@ -235,7 +272,7 @@ impl<'tree> PackageStore<&'tree mut TreeBuilder> {
 }
 
 impl<TreeAccess> PackageStore<TreeAccess> {
-    fn package_directory(package: &PackageId) -> PathBuf {
+    fn package_directory(package: &StorageId) -> PathBuf {
         fn sanitize_component(component: &str) -> String {
             component
                 .replace(

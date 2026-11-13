@@ -16,6 +16,7 @@ pub enum ImageError {
     MissingParent,
     PathConflict,
     DirectoryConflict,
+    HookConflict,
     Tree(RepoError),
     Database(DatabaseError),
 }
@@ -35,7 +36,9 @@ impl From<DatabaseError> for ImageError {
 impl From<ImageError> for ErrorKind {
     fn from(error: ImageError) -> Self {
         match error {
-            ImageError::PathConflict | ImageError::DirectoryConflict => ErrorKind::InvalidEntry,
+            ImageError::PathConflict | ImageError::DirectoryConflict | ImageError::HookConflict => {
+                ErrorKind::InvalidEntry
+            }
             ImageError::PackageExists => ErrorKind::AlreadyExists,
             ImageError::PackageNotInstalled | ImageError::MissingBase | ImageError::MissingParent => {
                 ErrorKind::NotFound

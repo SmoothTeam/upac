@@ -20,11 +20,13 @@ use crate::tree::Tree;
 use crate::tree::builder::TreeBuilder;
 use crate::tree::error::RepoError;
 
+mod hook;
 mod install;
 mod sync;
 mod uninstall;
 
 pub mod error;
+pub mod storage;
 
 pub struct ImageBuilder {
     builder: TreeBuilder,

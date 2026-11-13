@@ -13,7 +13,7 @@ use crate::entry::{
 };
 use crate::error::ErrorKind;
 use crate::ffi::{COwned, CSlice, CVec};
-use crate::package::{CPackageId, CPackageMeta, PackageId, PackageMeta};
+use crate::package::{CPackageMeta, CStorageId, PackageMeta, StorageId};
 
 #[repr(C)]
 #[derive(Clone, Copy, CFree, CNew, CValidate)]
@@ -176,7 +176,7 @@ pub struct CSearchInMetaRequest {
     pub struct_size: usize,
     pub base: CRequestBase,
 
-    pub package: CPackageId,
+    pub package: CStorageId,
     pub search: CSlice,
     pub is_regex: bool,
 
@@ -187,7 +187,7 @@ pub struct CSearchInMetaRequest {
 #[derive(Debug, Clone, RustToC, CTryToRust)]
 pub struct SearchInMetaRequest<'data> {
     pub base: RequestBase<'data>,
-    pub package: PackageId,
+    pub package: StorageId,
     pub search: &'data str,
     pub is_regex: bool,
 
@@ -201,7 +201,7 @@ pub struct CSearchInPackageFilesRequest {
     pub struct_size: usize,
     pub base: CRequestBase,
 
-    pub package: CPackageId,
+    pub package: CStorageId,
     pub search: CSlice,
     pub is_regex: bool,
 
@@ -212,7 +212,7 @@ pub struct CSearchInPackageFilesRequest {
 #[derive(Debug, Clone, RustToC, CTryToRust)]
 pub struct SearchInPackageFilesRequest<'data> {
     pub base: RequestBase<'data>,
-    pub package: PackageId,
+    pub package: StorageId,
     pub search: &'data str,
     pub is_regex: bool,
 

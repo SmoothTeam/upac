@@ -31,6 +31,7 @@ use crate::CancelToken;
 use crate::decoder::DecodeError;
 use crate::error::ErrorKind;
 use crate::ffi::{COwned, CSlice, CVec};
+use crate::layout::package::hook::{ARCH as HOOK_ARCH, NAME_PREFIX as HOOK_NAME_PREFIX};
 use crate::layout::package::trigger::{POST_INSTALL, POST_REMOVE, POST_UPGRADE, PRE_INSTALL, PRE_REMOVE, PRE_UPGRADE};
 
 pub const OWNER_XATTR: &str = "user.upac.owner";
@@ -158,6 +159,7 @@ impl FromStr for TriggerPosition {
     }
 }
 
+#[derive(Debug, Clone)]
 pub enum PackageNode {
     Directory(PathBuf, Stat),
     Leaf(PathBuf, Leaf<ObjectID>),
@@ -573,7 +575,7 @@ pub struct PackageMeta {
 
 #[repr(C)]
 #[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CPackageId {
+pub struct CStorageId {
     pub struct_size: usize,
     pub name: CSlice,
     pub arch: CSlice,
@@ -582,15 +584,25 @@ pub struct CPackageId {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, CTryToRust, RustToC)]
-pub struct PackageId {
+pub struct StorageId {
     pub name: String,
     pub arch: String,
     pub arch_sub: Option<String>,
 }
 
-impl From<&PackageMeta> for PackageId {
+impl StorageId {
+    pub fn hook(name: &str) -> Self {
+        StorageId {
+            name: format!("{HOOK_NAME_PREFIX}{name}"),
+            arch: HOOK_ARCH.to_owned(),
+            arch_sub: None,
+        }
+    }
+}
+
+impl From<&PackageMeta> for StorageId {
     fn from(meta: &PackageMeta) -> Self {
-        PackageId {
+        StorageId {
             name: meta.name.clone(),
             arch: meta.arch.clone(),
             arch_sub: meta.arch_sub.clone(),
