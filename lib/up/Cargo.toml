@@ -30,13 +30,9 @@ name = "upac"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-upac-lib-macro          = { workspace = true }
-upac-lib-kit            = { workspace = true, features = ["tree", "store", "sysroot", "hooks"] }
-upac-lib-decoder-kit    = { workspace = true }
-upac-lib-booter-kit     = { workspace = true }
+upac-lib-macro = { workspace = true }
+upac-lib-kit   = { workspace = true, features = ["tree", "store", "image", "sysroot", "hooks"] }
 
-composefs = { workspace = true }
-uuid      = { workspace = true }
 quick-xml = { workspace = true }
 
 regex = "1"
