@@ -7,10 +7,26 @@ use upac_macro::{CFree, CNew, CTryToRust, CValidate, RustToC};
 
 use super::{CRequestBase, RequestBase};
 
-use crate::decoder::{CDecoderDescriptor, DecoderDescriptor};
+use crate::decoder::{CDecoderSymbols, DecoderSymbols};
 use crate::error::ErrorKind;
 use crate::ffi::{COwned, CSlice, CVec};
 use crate::package::{CStorageId, StorageId};
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CPackageSource {
+    pub struct_size: usize,
+
+    #[non_empty]
+    pub path: CSlice,
+    pub decoder: CDecoderSymbols,
+}
+
+#[derive(Debug, Clone, RustToC, CTryToRust)]
+pub struct PackageSource<'data> {
+    pub path: &'data str,
+    pub decoder: DecoderSymbols,
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, CFree, CNew, CValidate)]
@@ -22,9 +38,8 @@ pub struct CInstallRequest {
     #[optional]
     pub message: CSlice,
 
-    pub packages: CVec<CSlice>,
+    pub packages: CVec<CPackageSource>,
 
-    pub decoders: CVec<CDecoderDescriptor>,
     pub retention_depth: u32,
 }
 
@@ -35,9 +50,8 @@ pub struct InstallRequest<'data> {
     pub subject: &'data str,
     pub message: Option<&'data str>,
 
-    pub packages: Vec<&'data str>,
+    pub packages: Vec<PackageSource<'data>>,
 
-    pub decoders: Vec<DecoderDescriptor<'data>>,
     pub retention_depth: u32,
 }
 
@@ -51,11 +65,10 @@ pub struct CUpdateRequest {
     #[optional]
     pub message: CSlice,
 
-    pub packages: CVec<CSlice>,
+    pub packages: CVec<CPackageSource>,
 
     pub allow_downgrade: bool,
 
-    pub decoders: CVec<CDecoderDescriptor>,
     pub retention_depth: u32,
 }
 
@@ -66,11 +79,10 @@ pub struct UpdateRequest<'data> {
     pub subject: &'data str,
     pub message: Option<&'data str>,
 
-    pub packages: Vec<&'data str>,
+    pub packages: Vec<PackageSource<'data>>,
 
     pub allow_downgrade: bool,
 
-    pub decoders: Vec<DecoderDescriptor<'data>>,
     pub retention_depth: u32,
 }
 

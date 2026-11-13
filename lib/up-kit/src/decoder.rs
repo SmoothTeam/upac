@@ -11,7 +11,11 @@ use std::str::Utf8Error;
 use upac_macro::{CEnum, CFree, CNew, CTryToRust, CValidate, RustToC};
 
 use crate::error::ErrorKind;
-use crate::ffi::{COwned, CSlice, CVec};
+use crate::request::CDecodeRequest;
+
+pub type DecoderAbiVersionFn = unsafe extern "C" fn() -> u32;
+
+pub type DecodeFn = unsafe extern "C" fn(request: *mut CDecodeRequest) -> i32;
 
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, CEnum)]
@@ -61,21 +65,17 @@ impl From<DecodeError> for ErrorKind {
 
 #[repr(C)]
 #[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CDecoderDescriptor {
+pub struct CDecoderSymbols {
     pub struct_size: usize,
 
-    #[non_empty]
-    pub library: CSlice,
-    #[non_empty]
-    pub format: CSlice,
-    pub extensions: CVec<CSlice>,
+    pub abi_version: DecoderAbiVersionFn,
+    pub decode: DecodeFn,
 }
 
-#[derive(Debug, Clone, RustToC, CTryToRust)]
-pub struct DecoderDescriptor<'data> {
-    pub library: &'data str,
-    pub format: &'data str,
-    pub extensions: Vec<&'data str>,
+#[derive(Debug, Clone, Copy, RustToC, CTryToRust)]
+pub struct DecoderSymbols {
+    pub abi_version: DecoderAbiVersionFn,
+    pub decode: DecodeFn,
 }
 
 pub struct ObjectFile(File);

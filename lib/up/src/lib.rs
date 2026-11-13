@@ -9,15 +9,12 @@ use upac_types::error::ErrorKind;
 
 pub mod export;
 
+mod decoder;
 mod layout {
     include!(concat!(env!("OUT_DIR"), "/layout.rs"));
 }
 mod mutated;
 mod unmutated;
-
-#[cfg(test)]
-#[path = "../tests/inline/search.rs"]
-mod tests;
 
 pub(crate) enum Search {
     Substring(String),

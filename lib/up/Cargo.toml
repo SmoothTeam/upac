@@ -35,7 +35,8 @@ upac-lib-kit   = { workspace = true, features = ["tree", "store", "image", "sysr
 
 quick-xml = { workspace = true }
 
-regex = "1"
+regex    = "1"
+zerocopy = "0.8"
 
 [build-dependencies]
 toml = { workspace = true }
