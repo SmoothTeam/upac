@@ -9,25 +9,20 @@ use std::path::{Component, Path, PathBuf};
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::Leaf;
 
-use crate::PackageInfo;
-use crate::decoder::PackageTriggers;
-use crate::package::ObjectID;
-
 use super::ImageBuilder;
 use super::error::ImageError;
 
 use crate::layout::image::base::DIRS as BASE_DIRS;
 use crate::layout::image::paths::{CMP_DIR, CONFIG_DEFAULTS_SOURCE_DIR, PACKAGE_CONFIG_DIR, ROOT_DIR};
+use crate::package::{DecodedPackage, ObjectID, PackageId, PackageNode};
 use crate::store::error::DatabaseError;
 use crate::store::package::PackageStore;
-use crate::store::{PackageEntryId, PackageEntryKind, PackageId};
-use crate::tree::entry::TreeEntry;
+use crate::store::{PackageNodeId, PackageNodeKind};
+use crate::tree::Repo;
 use crate::tree::error::RepoError;
 
 impl ImageBuilder {
-    pub fn install(
-        &mut self, info: &PackageInfo, entries: &[TreeEntry], triggers: &PackageTriggers,
-    ) -> Result<PackageId, ImageError> {
+    pub fn install(&mut self, repo: &Repo, package: &DecodedPackage) -> Result<PackageId, ImageError> {
         fn relocate(package_path: &Path) -> PathBuf {
             let Ok(rest) = package_path.strip_prefix(PACKAGE_CONFIG_DIR) else {
                 return Path::new(CMP_DIR).join(package_path);
@@ -41,64 +36,65 @@ impl ImageBuilder {
             }
         }
 
-        let package_id = PackageId::new(info);
+        let package_id = PackageId::from(&package.meta);
 
         if PackageStore::read(self.builder.view()).contains(&package_id) {
             return Err(ImageError::PackageExists);
         }
 
-        let (hard_links, files): (Vec<_>, Vec<_>) = entries
+        let (hard_links, files): (Vec<_>, Vec<_>) = package
+            .files
             .iter()
-            .partition(|tree_entry| matches!(tree_entry, TreeEntry::HardLink(..)));
+            .partition(|package_node| matches!(package_node, PackageNode::HardLink(..)));
         let (configs, rest): (Vec<_>, Vec<_>) = files
             .into_iter()
-            .partition(|tree_entry| tree_entry.path().starts_with(PACKAGE_CONFIG_DIR));
+            .partition(|package_node| package_node.path().starts_with(PACKAGE_CONFIG_DIR));
 
         let mut placed = Vec::new();
 
-        for tree_entry in rest.into_iter().chain(configs).chain(hard_links) {
-            let place = relocate(tree_entry.path());
+        for package_node in rest.into_iter().chain(configs).chain(hard_links) {
+            let place = relocate(package_node.path());
 
-            let entry = match tree_entry {
-                TreeEntry::Directory(_, stat) => self.place_directory(&place, stat)?,
-                TreeEntry::Leaf(package_path, leaf) => match self.place_leaf(package_path, &place, leaf)? {
-                    Some(entry) => entry,
+            let node = match package_node {
+                PackageNode::Directory(_, stat) => self.place_directory(&place, stat)?,
+                PackageNode::Leaf(package_path, leaf) => match self.place_leaf(package_path, &place, leaf)? {
+                    Some(node) => node,
                     None => continue,
                 },
-                TreeEntry::HardLink(_, original) => self.place_hard_link(&place, &relocate(original))?,
+                PackageNode::HardLink(_, original) => self.place_hard_link(&place, &relocate(original))?,
             };
 
-            placed.push((entry, place));
+            placed.push((node, place));
         }
 
         let mut store = PackageStore::write(&mut self.builder);
         store.create(&package_id)?;
 
-        for (entry, place) in &placed {
-            store.insert(&package_id, entry, place)?;
+        for (node, place) in &placed {
+            store.insert(&package_id, node, place)?;
         }
 
-        store.set_triggers(&package_id, triggers)?;
+        store.set_meta(repo, &package_id, &package.meta)?;
 
         Ok(package_id)
     }
 
-    fn place_directory(&mut self, place: &Path, stat: &Stat) -> Result<PackageEntryId, ImageError> {
-        let entry = PackageEntryId::from_directory(stat, place);
+    fn place_directory(&mut self, place: &Path, stat: &Stat) -> Result<PackageNodeId, ImageError> {
+        let node = PackageNodeId::from_directory(stat, place);
 
         if BASE_DIRS.iter().any(|base_dir| Path::new(base_dir) == place) {
-            return Ok(entry);
+            return Ok(node);
         }
 
         let inserted = self.builder.try_insert_dir(place, stat.clone());
-        self.resolve_insertion(place, &entry, inserted)?;
+        self.resolve_insertion(place, &node, inserted)?;
 
-        Ok(entry)
+        Ok(node)
     }
 
     fn place_leaf(
         &mut self, package_path: &Path, place: &Path, leaf: &Leaf<ObjectID>,
-    ) -> Result<Option<PackageEntryId>, ImageError> {
+    ) -> Result<Option<PackageNodeId>, ImageError> {
         fn rewrite_symlink(package_path: &Path, target: &Path) -> PathBuf {
             let config_root = [PACKAGE_CONFIG_DIR, CONFIG_DEFAULTS_SOURCE_DIR]
                 .into_iter()
@@ -140,40 +136,40 @@ impl ImageBuilder {
             content => content.clone(),
         };
 
-        let entry = match PackageEntryId::from_leaf(&content, &leaf.stat, place) {
-            Ok(entry) => entry,
-            Err(DatabaseError::UnsupportedEntry) => return Ok(None),
+        let node = match PackageNodeId::from_leaf(&content, &leaf.stat, place) {
+            Ok(node) => node,
+            Err(DatabaseError::UnsupportedNode) => return Ok(None),
             Err(error) => return Err(error.into()),
         };
 
         let inserted = self.builder.try_insert(place, content, leaf.stat.clone());
-        self.resolve_insertion(place, &entry, inserted)?;
+        self.resolve_insertion(place, &node, inserted)?;
 
-        Ok(Some(entry))
+        Ok(Some(node))
     }
 
-    fn place_hard_link(&mut self, place: &Path, original: &Path) -> Result<PackageEntryId, ImageError> {
+    fn place_hard_link(&mut self, place: &Path, original: &Path) -> Result<PackageNodeId, ImageError> {
         let view = self.builder.view();
-        let entry = PackageEntryId::from_leaf(&view.get(original)?, view.get_metadata(original)?, place)?;
+        let node = PackageNodeId::from_leaf(&view.get(original)?, view.get_metadata(original)?, place)?;
 
         let inserted = if view.check(place) {
             Err(RepoError::AlreadyExists)
         } else {
             self.builder.insert_hard_link(place, original)
         };
-        self.resolve_insertion(place, &entry, inserted)?;
+        self.resolve_insertion(place, &node, inserted)?;
 
-        Ok(entry)
+        Ok(node)
     }
 
     fn resolve_insertion(
-        &self, place: &Path, entry: &PackageEntryId, inserted: Result<(), RepoError>,
+        &self, place: &Path, node: &PackageNodeId, inserted: Result<(), RepoError>,
     ) -> Result<(), ImageError> {
         match inserted {
             Ok(()) => Ok(()),
-            Err(RepoError::AlreadyExists) => match PackageEntryId::from_place(self.builder.view(), place)? {
-                Some(existing) if existing == *entry => Ok(()),
-                Some(existing) if existing.kind() == PackageEntryKind::Dir && entry.kind() == PackageEntryKind::Dir => {
+            Err(RepoError::AlreadyExists) => match PackageNodeId::from_place(self.builder.view(), place)? {
+                Some(existing) if existing == *node => Ok(()),
+                Some(existing) if existing.kind() == PackageNodeKind::Dir && node.kind() == PackageNodeKind::Dir => {
                     Err(ImageError::DirectoryConflict)
                 }
                 _ => Err(ImageError::PathConflict),

@@ -10,8 +10,6 @@ use anyhow::Error as AnyhowError;
 use composefs::generic_tree::ImageError;
 use composefs::repository::RepositoryOpenError;
 
-use hex::FromHexError;
-
 use crate::error::ErrorKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,12 +30,6 @@ pub enum RepoError {
     NotRegularFile,
     NoSpaceLeft,
     Unexpected,
-}
-
-impl From<FromHexError> for RepoError {
-    fn from(_: FromHexError) -> Self {
-        RepoError::InvalidDigest
-    }
 }
 
 impl From<IoError> for RepoError {

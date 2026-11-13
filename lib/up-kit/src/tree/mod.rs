@@ -49,7 +49,7 @@ pub struct Tree {
 
 impl Digest {
     pub fn from_hex(hex: &str) -> Result<Self, RepoError> {
-        Ok(Self(ObjectID::from_hex(hex)?))
+        ObjectID::from_hex(hex).map(Self).map_err(|_| RepoError::InvalidDigest)
     }
 
     pub fn to_hex(&self) -> String {

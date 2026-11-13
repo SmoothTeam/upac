@@ -13,11 +13,13 @@ use super::error::ImageError;
 
 use crate::layout::image::base::DIRS as BASE_DIRS;
 use crate::layout::image::paths::CMP_DIR;
+use crate::package::PackageId;
+use crate::store::PackageNodeKind;
 use crate::store::package::PackageStore;
-use crate::store::{PackageEntryKind, PackageId};
+use crate::tree::Repo;
 
 impl ImageBuilder {
-    pub fn uninstall(&mut self, package: &PackageId) -> Result<(), ImageError> {
+    pub fn uninstall(&mut self, repo: &Repo, package: &PackageId) -> Result<(), ImageError> {
         let view = self.builder.view();
         let store = PackageStore::read(view);
 
@@ -27,24 +29,26 @@ impl ImageBuilder {
 
         let mut shared = HashSet::new();
 
-        for other in store.list()? {
+        for other in store.list(repo)? {
+            let other = PackageId::from(&other);
+
             if other != *package {
-                shared.extend(store.entries(&other)?);
+                shared.extend(store.nodes(&other)?);
             }
         }
 
         let mut directories: Vec<PathBuf> = Vec::new();
         let mut leaves = HashSet::new();
 
-        for entry in store.entries(package)? {
-            if shared.contains(&entry) {
+        for node in store.nodes(package)? {
+            if shared.contains(&node) {
                 continue;
             }
 
-            match entry.kind() {
-                PackageEntryKind::Dir => directories.push(store.entry_directory(package, &entry)?),
-                PackageEntryKind::File | PackageEntryKind::Symlink => {
-                    leaves.insert(store.entry_leaf(package, &entry)?);
+            match node.kind() {
+                PackageNodeKind::Dir => directories.push(store.node_directory(package, &node)?),
+                PackageNodeKind::File | PackageNodeKind::Symlink => {
+                    leaves.insert(store.node_leaf(package, &node)?);
                 }
             }
         }

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::os::fd::BorrowedFd;
 
 use crate::CancelToken;
-use crate::decoder::PackageTriggers;
+use crate::package::{PackageMeta, TriggerPosition};
 
 use self::error::HookError;
 use self::hook::Hook;
@@ -28,7 +28,7 @@ pub struct Hooks {
 }
 
 impl Hooks {
-    fn matching(&self, position: TriggerPosition, packages: &[PackageTriggers]) -> MatchedHooks<'_> {
+    fn matching(&self, position: TriggerPosition, packages: &[PackageMeta]) -> MatchedHooks<'_> {
         let mut matched = BTreeMap::new();
 
         for package in packages {
@@ -63,7 +63,7 @@ impl HookExecution {
     }
 
     pub fn execute(
-        &mut self, hooks: &Hooks, position: TriggerPosition, packages: &[PackageTriggers], root: BorrowedFd,
+        &mut self, hooks: &Hooks, position: TriggerPosition, packages: &[PackageMeta], root: BorrowedFd,
         cancel: &CancelToken, progress: &dyn Fn(Option<&str>, u64, u64),
     ) -> Result<(), HookError> {
         let matched = hooks.matching(position, packages);

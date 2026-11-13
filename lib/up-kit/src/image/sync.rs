@@ -20,7 +20,7 @@ use crate::layout::image::paths::{
     LIBRARY_DIRS, LINK_MODE, NAME_SEPARATOR, PATH_DIRS, ROOT_DIR,
 };
 use crate::layout::store::pkg::ROOT_DIR as PACKAGE_ROOT_DIR;
-use crate::store::{PackageEntryId, PackageEntryKind};
+use crate::store::{PackageNodeId, PackageNodeKind};
 
 impl ImageBuilder {
     pub(crate) fn sync(&mut self) -> Result<(), ImageError> {
@@ -114,7 +114,7 @@ impl ImageBuilder {
 
     fn sync_flat(&mut self, flat_dir: &str, source_dirs: &[(&str, &str)]) -> Result<(), ImageError> {
         let view = self.builder.view();
-        let mut links: Vec<(PathBuf, PathBuf, PackageEntryKind)> = Vec::new();
+        let mut links: Vec<(PathBuf, PathBuf, PackageNodeKind)> = Vec::new();
 
         for (_, source_dir) in source_dirs {
             let directory = Path::new(CMP_DIR).join(source_dir);
@@ -125,21 +125,21 @@ impl ImageBuilder {
 
             for name in view.list(&directory)? {
                 let place = directory.join(name);
-                let Some(entry) = PackageEntryId::from_place(view, &place)? else {
+                let Some(node) = PackageNodeId::from_place(view, &place)? else {
                     continue;
                 };
 
-                if entry.kind() == PackageEntryKind::Dir {
+                if node.kind() == PackageNodeKind::Dir {
                     continue;
                 }
 
                 let mut flat_name = name.to_owned();
-                for hash in [entry.content().to_hex(), entry.metadata().to_hex()] {
+                for hash in [node.content().to_hex(), node.metadata().to_hex()] {
                     flat_name.push(NAME_SEPARATOR);
                     flat_name.push(hash.get(..HASH_LENGTH as usize).unwrap_or(&hash));
                 }
 
-                links.push((Path::new(flat_dir).join(flat_name), place, entry.kind()));
+                links.push((Path::new(flat_dir).join(flat_name), place, node.kind()));
             }
         }
 
@@ -154,8 +154,8 @@ impl ImageBuilder {
 
         for (target, place, kind) in links {
             match kind {
-                PackageEntryKind::File => self.builder.insert_hard_link(&target, &place)?,
-                PackageEntryKind::Symlink => self.builder.insert(
+                PackageNodeKind::File => self.builder.insert_hard_link(&target, &place)?,
+                PackageNodeKind::Symlink => self.builder.insert(
                     &target,
                     LeafContent::Symlink(Path::new(ROOT_DIR).join(&place).into_os_string().into_boxed_os_str()),
                     Stat {
@@ -163,7 +163,7 @@ impl ImageBuilder {
                         ..Stat::uninitialized()
                     },
                 )?,
-                PackageEntryKind::Dir => {}
+                PackageNodeKind::Dir => {}
             }
         }
 
