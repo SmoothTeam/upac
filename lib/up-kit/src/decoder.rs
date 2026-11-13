@@ -8,9 +8,10 @@ use std::io::{Error as IoError, Write};
 use std::os::fd::{FromRawFd, IntoRawFd};
 use std::str::Utf8Error;
 
-use upac_macro::CEnum;
+use upac_macro::{CEnum, CFree, CNew, CTryToRust, CValidate, RustToC};
 
 use crate::error::ErrorKind;
+use crate::ffi::{COwned, CSlice, CVec};
 
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, CEnum)]
@@ -56,6 +57,25 @@ impl From<DecodeError> for ErrorKind {
             DecodeError::Cancelled => ErrorKind::Cancelled,
         }
     }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, CFree, CNew, CValidate)]
+pub struct CDecoderDescriptor {
+    pub struct_size: usize,
+
+    #[non_empty]
+    pub library: CSlice,
+    #[non_empty]
+    pub format: CSlice,
+    pub extensions: CVec<CSlice>,
+}
+
+#[derive(Debug, Clone, RustToC, CTryToRust)]
+pub struct DecoderDescriptor<'data> {
+    pub library: &'data str,
+    pub format: &'data str,
+    pub extensions: Vec<&'data str>,
 }
 
 pub struct ObjectFile(File);

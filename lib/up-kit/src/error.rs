@@ -101,7 +101,6 @@ pub enum ErrorDomain {
     Update,
     Gc,
     Pin,
-    Mime,
     ListPackages,
     ListConfig,
     ListDeploys,

@@ -7,6 +7,7 @@ use upac_macro::{CFree, CNew, CTryToRust, CValidate, RustToC};
 
 use super::{CRequestBase, RequestBase};
 
+use crate::decoder::{CDecoderDescriptor, DecoderDescriptor};
 use crate::error::ErrorKind;
 use crate::ffi::{COwned, CSlice, CVec};
 use crate::package::{CStorageId, StorageId};
@@ -22,6 +23,9 @@ pub struct CInstallRequest {
     pub message: CSlice,
 
     pub packages: CVec<CSlice>,
+
+    pub decoders: CVec<CDecoderDescriptor>,
+    pub retention_depth: u32,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
@@ -32,6 +36,9 @@ pub struct InstallRequest<'data> {
     pub message: Option<&'data str>,
 
     pub packages: Vec<&'data str>,
+
+    pub decoders: Vec<DecoderDescriptor<'data>>,
+    pub retention_depth: u32,
 }
 
 #[repr(C)]
@@ -47,6 +54,9 @@ pub struct CUpdateRequest {
     pub packages: CVec<CSlice>,
 
     pub allow_downgrade: bool,
+
+    pub decoders: CVec<CDecoderDescriptor>,
+    pub retention_depth: u32,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
@@ -59,6 +69,9 @@ pub struct UpdateRequest<'data> {
     pub packages: Vec<&'data str>,
 
     pub allow_downgrade: bool,
+
+    pub decoders: Vec<DecoderDescriptor<'data>>,
+    pub retention_depth: u32,
 }
 
 #[repr(C)]
@@ -72,6 +85,8 @@ pub struct CUninstallRequest {
     pub message: CSlice,
 
     pub packages: CVec<CStorageId>,
+
+    pub retention_depth: u32,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
@@ -82,6 +97,8 @@ pub struct UninstallRequest<'data> {
     pub message: Option<&'data str>,
 
     pub packages: Vec<StorageId>,
+
+    pub retention_depth: u32,
 }
 
 #[repr(C)]
@@ -128,6 +145,8 @@ pub struct CAttachRequest {
     pub message: CSlice,
 
     pub files: CVec<CFileTransfer>,
+
+    pub retention_depth: u32,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
@@ -138,6 +157,8 @@ pub struct AttachRequest<'data> {
     pub message: Option<&'data str>,
 
     pub files: Vec<FileTransfer<'data>>,
+
+    pub retention_depth: u32,
 }
 
 #[repr(C)]
@@ -151,6 +172,8 @@ pub struct CDetachRequest {
     pub message: CSlice,
 
     pub files: CVec<CSlice>,
+
+    pub retention_depth: u32,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
@@ -161,6 +184,8 @@ pub struct DetachRequest<'data> {
     pub message: Option<&'data str>,
 
     pub files: Vec<&'data str>,
+
+    pub retention_depth: u32,
 }
 
 #[repr(C)]
@@ -168,23 +193,15 @@ pub struct DetachRequest<'data> {
 pub struct CGcRequest {
     pub struct_size: usize,
     pub base: CRequestBase,
+
+    pub retention_depth: u32,
 }
 
 #[derive(Debug, Clone, RustToC, CTryToRust)]
 pub struct GcRequest<'data> {
     pub base: RequestBase<'data>,
-}
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CMimeSyncRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
-pub struct MimeSyncRequest<'data> {
-    pub base: RequestBase<'data>,
+    pub retention_depth: u32,
 }
 
 #[repr(C)]

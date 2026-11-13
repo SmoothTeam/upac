@@ -121,14 +121,3 @@ pub enum PinStateId {
 }
 
 impl_command_state!(PinStateId, Pin);
-
-#[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, FromStageIndex, StageKey)]
-pub enum MimeStateId {
-    Preparing = 0,
-    Rendering = 1,
-    Writing = 2,
-    Setup = 3,
-}
-
-impl_command_state!(MimeStateId, Mime);
