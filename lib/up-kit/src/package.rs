@@ -19,7 +19,7 @@ use composefs::fsverity::{FsVerityHashValue, Sha256HashValue};
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::{Leaf, RegularFile};
 
-use nix::sys::stat::{Mode, SFlag};
+use rustix::fs::{FileType, Mode};
 
 use serde::{Deserialize, Serialize};
 
@@ -220,7 +220,7 @@ impl PackageNode {
                     None => RegularFile::ExternalNoVerity(object_id, *size),
                 })
             }
-            Item::Device { rdev, .. } if SFlag::from_bits_truncate(entry.mode) & SFlag::S_IFMT == SFlag::S_IFBLK => {
+            Item::Device { rdev, .. } if FileType::from_raw_mode(entry.mode) == FileType::BlockDevice => {
                 LeafContent::BlockDevice(*rdev)
             }
             Item::Device { rdev, .. } => LeafContent::CharacterDevice(*rdev),

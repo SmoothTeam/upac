@@ -7,7 +7,8 @@ use std::io::Error as IoError;
 use std::io::ErrorKind as IoErrorKind;
 use std::str::Utf8Error;
 
-use nix::errno::Errno;
+use rustix::io::Errno;
+
 use toml::de::Error as TomlError;
 
 use crate::error::ErrorKind;

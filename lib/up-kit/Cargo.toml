@@ -36,7 +36,6 @@ anyhow     = { workspace = true, optional = true }
 composefs  = { workspace = true }
 gptman     = { workspace = true, optional = true }
 i18n-embed = { workspace = true, optional = true }
-nix        = { workspace = true }
 serde      = { workspace = true }
 sha2       = { workspace = true }
 tempfile   = { workspace = true, optional = true }
@@ -44,13 +43,11 @@ toml       = { workspace = true }
 
 rcgen  = { version = "0.14.8", features = ["x509-parser", "pem"], optional = true }
 der    = { version = "0.8.1", features = ["pem"], optional = true }
-rustix = { version = "1.1.6", features = ["fs", "mount", "thread"], optional = true }
+rustix = { version = "1.1.6", features = ["fs", "net"] }
 
 ed25519-dalek    = { version = "3.0.0", optional = true }
 hex              = { version = "0.4", optional = true }
-rand             = { version = "0.10.2", optional = true }
 rustls-pki-types = { version = "1.15.1", optional = true }
-spki             = { version = "0.8.0", optional = true }
 x509-cert        = { version = "0.3.0", optional = true }
 
 [build-dependencies]
@@ -62,15 +59,13 @@ gpt = ["dep:gptman"]
 tree = ["dep:anyhow", "dep:hex"]
 store = ["tree"]
 image = ["tree", "store"]
-sysroot = ["tree", "dep:rustix", "dep:tempfile"]
+sysroot = ["tree", "dep:tempfile", "rustix/mount", "rustix/thread"]
 pki = [
     "dep:rcgen",
     "dep:der",
     "dep:ed25519-dalek",
-    "dep:rand",
     "dep:rustls-pki-types",
-    "dep:spki",
     "dep:x509-cert",
 ]
-hooks = ["pki"]
+hooks = ["pki", "rustix/process"]
 locale = ["dep:clap", "dep:i18n-embed"]

@@ -3,10 +3,10 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::fd::OwnedFd;
 
-use nix::errno::Errno;
-use nix::sys::socket::{AddressFamily, SockFlag, SockType, UnixAddr, bind, socket};
+use rustix::io::Errno;
+use rustix::net::{AddressFamily, SocketAddrUnix, SocketFlags, SocketType, bind, socket_with};
 
 use crate::error::ErrorKind;
 
@@ -24,10 +24,10 @@ pub enum LockError {
 impl From<Errno> for LockError {
     fn from(errno: Errno) -> Self {
         match errno {
-            Errno::EADDRINUSE => LockError::Busy,
-            Errno::EROFS => LockError::ReadOnly,
-            Errno::EPERM | Errno::EACCES => LockError::Denied,
-            Errno::ENOENT => LockError::PathMissing,
+            Errno::ADDRINUSE => LockError::Busy,
+            Errno::ROFS => LockError::ReadOnly,
+            Errno::PERM | Errno::ACCESS => LockError::Denied,
+            Errno::NOENT => LockError::PathMissing,
             other => LockError::Unexpected(other),
         }
     }
@@ -50,10 +50,10 @@ pub(crate) struct Lock {
 
 impl Lock {
     pub(crate) fn acquire() -> Result<Lock, LockError> {
-        let socket = socket(AddressFamily::Unix, SockType::Stream, SockFlag::SOCK_CLOEXEC, None)?;
-        let address = UnixAddr::new_abstract(LOCK_ADDRESS.as_bytes())?;
+        let socket = socket_with(AddressFamily::UNIX, SocketType::STREAM, SocketFlags::CLOEXEC, None)?;
+        let address = SocketAddrUnix::new_abstract_name(LOCK_ADDRESS.as_bytes())?;
 
-        bind(socket.as_raw_fd(), &address)?;
+        bind(&socket, &address)?;
 
         Ok(Lock { _socket: socket })
     }

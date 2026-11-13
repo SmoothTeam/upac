@@ -9,10 +9,10 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use nix::errno::Errno;
-use nix::fcntl::{OFlag, OpenHow, ResolveFlag, openat, openat2, renameat};
-use nix::sys::stat::Mode;
-use nix::unistd::{UnlinkatFlags, chdir, chroot, fchdir, symlinkat, unlinkat};
+use rustix::fs::{AtFlags, Mode, OFlags, ResolveFlags, openat, openat2, renameat, symlinkat, unlinkat};
+use rustix::io::Errno;
+use rustix::process::{chdir, chroot, fchdir};
+
 use serde::Deserialize;
 
 use super::error::HookError;
@@ -69,11 +69,11 @@ impl Step for TouchFile {
         match openat(
             &parent,
             name,
-            OFlag::O_CREAT | OFlag::O_EXCL | OFlag::O_WRONLY | OFlag::O_CLOEXEC,
+            OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::CLOEXEC,
             Mode::from_bits_truncate(FILE_MODE),
         ) {
             Ok(_) => self.created = true,
-            Err(Errno::EEXIST) => self.created = false,
+            Err(Errno::EXIST) => self.created = false,
             Err(error) => return Err(error.into()),
         }
 
@@ -83,7 +83,7 @@ impl Step for TouchFile {
     fn rollback(&self, root: BorrowedFd) -> Result<(), HookError> {
         if self.created {
             let (parent, name) = parent_open(root, &self.path)?;
-            unlinkat(&parent, name, UnlinkatFlags::NoRemoveDir)?;
+            unlinkat(&parent, name, AtFlags::empty())?;
         }
 
         Ok(())
@@ -130,7 +130,7 @@ impl Step for CreateSymlink {
     fn rollback(&self, root: BorrowedFd) -> Result<(), HookError> {
         let (parent, name) = parent_open(root, &self.link)?;
 
-        Ok(unlinkat(&parent, name, UnlinkatFlags::NoRemoveDir)?)
+        Ok(unlinkat(&parent, name, AtFlags::empty())?)
     }
 }
 
@@ -180,9 +180,13 @@ fn parent_open<'path>(root: BorrowedFd, path: &'path Path) -> Result<(OwnedFd, &
     let name = path.file_name().ok_or(HookError::InvalidPath)?;
     let parent = path.parent().ok_or(HookError::InvalidPath)?;
 
-    let how = OpenHow::new()
-        .flags(OFlag::O_PATH | OFlag::O_DIRECTORY | OFlag::O_CLOEXEC)
-        .resolve(ResolveFlag::RESOLVE_IN_ROOT | ResolveFlag::RESOLVE_NO_MAGICLINKS);
+    let parent_dir = openat2(
+        root,
+        parent,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+        ResolveFlags::IN_ROOT | ResolveFlags::NO_MAGICLINKS,
+    )?;
 
-    Ok((openat2(root, parent, how)?, name))
+    Ok((parent_dir, name))
 }

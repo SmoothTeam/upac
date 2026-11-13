@@ -16,7 +16,7 @@ use composefs::generic_tree::LeafContent;
 use composefs::repository::{GcResult, ImportContext, Repository, RepositoryConfig};
 use composefs::tree::{FileSystem, RegularFile};
 
-use nix::fcntl::AT_FDCWD;
+use rustix::fs::CWD;
 
 use serde::de::Error as DeserializeError;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -89,13 +89,13 @@ impl<'de> Deserialize<'de> for Digest {
 
 impl Repo {
     pub fn init(path: &Path) -> Result<Self, RepoError> {
-        let (repository, _freshly_initialized) = Repository::init_path(AT_FDCWD, path, RepositoryConfig::default())?;
+        let (repository, _freshly_initialized) = Repository::init_path(CWD, path, RepositoryConfig::default())?;
 
         Ok(Self::from_repository(repository))
     }
 
     pub fn open(path: &Path) -> Result<Self, RepoError> {
-        Ok(Self::from_repository(Repository::open_path(AT_FDCWD, path)?))
+        Ok(Self::from_repository(Repository::open_path(CWD, path)?))
     }
 
     pub fn repository(&self) -> &Repository<ObjectID> {

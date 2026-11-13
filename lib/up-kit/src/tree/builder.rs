@@ -9,7 +9,7 @@ use std::path::Path;
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::{Directory, FileSystem, Inode, RegularFile};
 
-use nix::sys::stat::Mode;
+use rustix::fs::Mode;
 
 use crate::package::ObjectID;
 
@@ -17,11 +17,11 @@ use super::Tree;
 use super::error::RepoError;
 use super::view::TreeView;
 
-const DIRECTORY_MODE: Mode = Mode::S_IRWXU
-    .union(Mode::S_IRGRP)
-    .union(Mode::S_IXGRP)
-    .union(Mode::S_IROTH)
-    .union(Mode::S_IXOTH);
+const DIRECTORY_MODE: Mode = Mode::RWXU
+    .union(Mode::RGRP)
+    .union(Mode::XGRP)
+    .union(Mode::ROTH)
+    .union(Mode::XOTH);
 
 const DIRECTORY_STAT: Stat = Stat {
     st_mode: DIRECTORY_MODE.bits(),
