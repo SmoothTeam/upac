@@ -30,8 +30,7 @@ path = "src/main.rs"
 [dependencies]
 upac-lib-setup = { workspace = true }
 
-upac-lib-types  = { workspace = true }
-upac-lib-kit    = { workspace = true }
+upac-lib-kit = { workspace = true, features = ["locale"] }
 
 colored       = { workspace = true }
 anyhow        = { workspace = true }

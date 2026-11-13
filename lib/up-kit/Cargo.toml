@@ -5,7 +5,7 @@
 
 [package]
 name = "upac-lib-kit"
-description = "upac's host toolkit: composefs trees, the package store, images, sysroot and deploys, hooks, stages, signing and localisation"
+description = "upac's toolkit: the C-ABI contract and domain types at its base, with composefs trees, the package store, images, sysroot, hooks, signing and localisation behind features"
 version.workspace = true
 
 edition.workspace = true
@@ -29,28 +29,49 @@ workspace = true
 name = "upac_kit"
 
 [dependencies]
-upac-lib-types = { workspace = true }
+upac-lib-macro = { workspace = true }
 
-clap       = { workspace = true, features = ["string"] }
-anyhow     = { workspace = true }
+clap       = { workspace = true, features = ["string"], optional = true }
+anyhow     = { workspace = true, optional = true }
 composefs  = { workspace = true }
-i18n-embed = { workspace = true }
+gptman     = { workspace = true, optional = true }
+i18n-embed = { workspace = true, optional = true }
 nix        = { workspace = true }
 serde      = { workspace = true }
-tempfile   = { workspace = true }
+sha2       = { workspace = true }
+tempfile   = { workspace = true, optional = true }
 toml       = { workspace = true }
 
-rcgen  = { version = "0.14.8", features = ["x509-parser", "pem"] }
-der    = { version = "0.8.1", features = ["pem"] }
-procfs = { version = "0.18.0", default-features = false }
+rcgen  = { version = "0.14.8", features = ["x509-parser", "pem"], optional = true }
+der    = { version = "0.8.1", features = ["pem"], optional = true }
+procfs = { version = "0.18.0", default-features = false, optional = true }
 
-ed25519-dalek    = "3.0.0"
-hex              = "0.4"
-rand             = "0.10.2"
-rustls-pki-types = "1.15.1"
-spki             = "0.8.0"
-x509-cert        = "0.3.0"
-xattr            = "1.7.0"
+ed25519-dalek    = { version = "3.0.0", optional = true }
+hex              = { version = "0.4", optional = true }
+rand             = { version = "0.10.2", optional = true }
+rustls-pki-types = { version = "1.15.1", optional = true }
+spki             = { version = "0.8.0", optional = true }
+x509-cert        = { version = "0.3.0", optional = true }
+xattr            = { version = "1.7.0", optional = true }
 
 [build-dependencies]
 toml = { workspace = true }
+
+[features]
+default = []
+gpt = ["dep:gptman"]
+tree = ["dep:anyhow", "dep:hex"]
+store = ["tree"]
+image = ["tree", "store"]
+sysroot = ["tree", "dep:tempfile", "dep:procfs", "dep:xattr"]
+pki = [
+    "dep:rcgen",
+    "dep:der",
+    "dep:ed25519-dalek",
+    "dep:rand",
+    "dep:rustls-pki-types",
+    "dep:spki",
+    "dep:x509-cert",
+]
+hooks = ["pki"]
+locale = ["dep:clap", "dep:i18n-embed"]

@@ -9,7 +9,7 @@ use nix::errno::Errno;
 
 use procfs::ProcError;
 
-use upac_types::error::ErrorKind;
+use crate::error::ErrorKind;
 
 use crate::tree::error::RepoError;
 

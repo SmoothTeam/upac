@@ -10,7 +10,7 @@ use composefs::dumpfile::write_dumpfile;
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::{Directory, FileSystem, Inode, RegularFile};
 
-use upac_types::package::ObjectID;
+use crate::package::ObjectID;
 
 use super::Tree;
 use super::error::RepoError;

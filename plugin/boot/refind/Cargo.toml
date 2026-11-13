@@ -28,9 +28,8 @@ name = "upac_boot_refind"
 crate-type = ["cdylib"]
 
 [dependencies]
-upac-lib-abi        = { workspace = true }
 upac-lib-booter-kit = { workspace = true }
-upac-lib-types      = { workspace = true }
+upac-lib-kit        = { workspace = true }
 
 efivar = { workspace = true }
 rustix = { workspace = true }

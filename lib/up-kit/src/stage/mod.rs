@@ -7,10 +7,10 @@ use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::collections::HashSet;
 
-use upac_types::CancelToken;
-use upac_types::ProgressEvent;
-use upac_types::error::ErrorKind;
-use upac_types::state::CommandState;
+use crate::CancelToken;
+use crate::ProgressEvent;
+use crate::error::ErrorKind;
+use crate::state::CommandState;
 
 use self::context::Context;
 use self::error::PipelineError;

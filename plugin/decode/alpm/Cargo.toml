@@ -28,9 +28,8 @@ name = "upac_decoder_alpm"
 crate-type = ["cdylib"]
 
 [dependencies]
-upac-lib-abi         = { workspace = true }
 upac-lib-decoder-kit = { workspace = true }
-upac-lib-types       = { workspace = true }
+upac-lib-kit         = { workspace = true }
 
 flate2 = { workspace = true }
 tar    = { workspace = true }

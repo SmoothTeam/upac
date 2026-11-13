@@ -28,7 +28,7 @@ name = "up-si"
 path = "src/main.rs"
 
 [dependencies]
-upac-lib-kit = { workspace = true }
+upac-lib-kit = { workspace = true, features = ["pki", "locale"] }
 
 colored       = { workspace = true }
 anyhow        = { workspace = true }

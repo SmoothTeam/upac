@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use upac_types::decoder::{PackageTrigger, TriggerPosition};
+use upac_kit::decoder::{PackageTrigger, TriggerPosition};
 
 use super::layout::entries::{INSTALL as INSTALL_ENTRY, REMOVE as REMOVE_ENTRY};
 use super::layout::scripts::{POST_ACTION, PRE_ACTION};

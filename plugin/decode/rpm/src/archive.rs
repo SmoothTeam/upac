@@ -24,8 +24,8 @@ use upac_composefs::tree::entry::TreeEntry;
 
 use upac_decoder_kit::{ObjectStore, insert_owner, write_tree_entry};
 
-use upac_types::CancelToken;
-use upac_types::decoder::DecodeError;
+use upac_kit::CancelToken;
+use upac_kit::decoder::DecodeError;
 
 use super::capabilities::{CAPABILITY_XATTR, FileCapabilities};
 use super::header::Header;

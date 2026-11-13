@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use tempfile::NamedTempFile;
 
-use upac_types::error::ErrorKind;
+use crate::error::ErrorKind;
 
 use crate::layout::sysroot::fs::NEW_FILE_MODE;
 

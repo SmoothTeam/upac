@@ -30,9 +30,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 upac-lib-decoder-kit    = { workspace = true }
 upac-lib-booter-kit     = { workspace = true }
-upac-lib-types          = { workspace = true, features = ["gpt"] }
 upac-lib-macro          = { workspace = true }
-upac-lib-kit            = { workspace = true }
+upac-lib-kit            = { workspace = true, features = ["gpt", "tree", "store", "sysroot"] }
 
 composefs  = { workspace = true }
 nix        = { workspace = true }

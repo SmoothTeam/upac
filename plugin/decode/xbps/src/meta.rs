@@ -10,8 +10,8 @@ use quick_xml::escape::resolve_xml_entity;
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 
-use upac_types::decoder::{DecodeError, DecodeMeta};
-use upac_types::{
+use upac_kit::decoder::{DecodeError, DecodeMeta};
+use upac_kit::{
     DecodedPackageMeta, PackageChecksum, PackageDependency, PackageMeta, Version, VersionConstraint, VersionRequirement,
 };
 

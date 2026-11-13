@@ -7,8 +7,8 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 use std::os::fd::BorrowedFd;
 
-use upac_types::CancelToken;
-use upac_types::decoder::PackageTriggers;
+use crate::CancelToken;
+use crate::decoder::PackageTriggers;
 
 use self::error::HookError;
 use self::hook::Hook;

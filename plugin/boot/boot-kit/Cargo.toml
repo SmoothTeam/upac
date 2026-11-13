@@ -5,7 +5,7 @@
 
 [package]
 name = "upac-lib-booter-kit"
-description = "upac's boot plugin kit: the contract a boot plugin implements, and one boot plugin on the host side"
+description = "upac's boot plugin kit: the contract a boot plugin implements and the glue that exports it"
 version.workspace = true
 
 edition.workspace = true
@@ -29,7 +29,4 @@ workspace = true
 name = "upac_booter_kit"
 
 [dependencies]
-upac-lib-abi   = { workspace = true }
-upac-lib-types = { workspace = true }
-
-libloading = { workspace = true }
+upac-lib-kit = { workspace = true }

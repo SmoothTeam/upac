@@ -8,8 +8,8 @@ use std::path::PathBuf;
 
 use composefs::tree::{Inode, Leaf, LeafContent, RegularFile};
 
-use upac_types::FileDiffKind;
-use upac_types::package::ObjectID;
+use crate::FileDiffKind;
+use crate::package::ObjectID;
 
 use super::Tree;
 

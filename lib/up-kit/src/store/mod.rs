@@ -12,7 +12,7 @@ use composefs::fsverity::{FsVerityHashValue, compute_verity};
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::{Inode, RegularFile};
 
-use upac_types::package::ObjectID;
+use crate::package::ObjectID;
 
 use self::error::DatabaseError;
 

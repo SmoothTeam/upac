@@ -5,7 +5,7 @@
 
 use std::io::{Read, Seek, SeekFrom};
 
-use upac_types::decoder::DecodeError;
+use upac_kit::decoder::DecodeError;
 
 use super::layout::lead::SIZE as LEAD_SIZE;
 

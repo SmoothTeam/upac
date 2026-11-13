@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use upac_macro::CEnum;
 
 use crate::error::ErrorKind;
-use crate::layout::transaction::{BOOTSTRAP, FILES, INSTALL, UNINSTALL, UPDATE};
+use crate::layout::transaction::kind::{BOOTSTRAP, FILES, INSTALL, UNINSTALL, UPDATE};
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, CEnum)]

@@ -9,9 +9,9 @@ use std::path::{Component, Path, PathBuf};
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::Leaf;
 
-use upac_types::PackageInfo;
-use upac_types::decoder::PackageTriggers;
-use upac_types::package::ObjectID;
+use crate::PackageInfo;
+use crate::decoder::PackageTriggers;
+use crate::package::ObjectID;
 
 use super::ImageBuilder;
 use super::error::ImageError;

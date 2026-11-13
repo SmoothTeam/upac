@@ -29,7 +29,7 @@ workspace = true
 name = "upac_decoder_kit"
 
 [dependencies]
-upac-lib-types     = { workspace = true }
+upac-lib-kit       = { workspace = true }
 
 composefs = { workspace = true }
 nix       = { workspace = true }

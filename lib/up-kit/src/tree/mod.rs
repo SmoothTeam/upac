@@ -21,7 +21,7 @@ use nix::fcntl::AT_FDCWD;
 use serde::de::Error as DeserializeError;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use upac_types::package::{ObjectID, PackageNode};
+use crate::package::{ObjectID, PackageNode};
 
 use self::builder::TreeBuilder;
 use self::error::RepoError;

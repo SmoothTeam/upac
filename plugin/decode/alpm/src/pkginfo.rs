@@ -5,8 +5,8 @@
 
 use std::collections::HashMap;
 
-use upac_types::decoder::{DecodeError, DecodeMeta};
-use upac_types::{
+use upac_kit::decoder::{DecodeError, DecodeMeta};
+use upac_kit::{
     DecodedPackageMeta, PackageChecksum, PackageDependency, PackageMeta, Version, VersionConstraint, VersionRequirement,
 };
 

@@ -64,6 +64,14 @@ file_name = ".hidden"
 symlink_xattr = "user.upac.symlink.hidden"
 line_separator = "\n"
 
+[package.trigger]
+pre_install = "pre-install"
+post_install = "post-install"
+pre_upgrade = "pre-upgrade"
+post_upgrade = "post-upgrade"
+pre_remove = "pre-remove"
+post_remove = "post-remove"
+
 # Name of the abstract Unix socket address upac uses to hold its exclusive
 # process lock (bind() on this address — a second concurrent upac gets
 # EADDRINUSE). Changing the name doesn't break on-disk data compatibility,
@@ -105,6 +113,13 @@ dir = "upac-tx"
 separator = ":"
 subject_xattr = "user.upac.tx.subject"
 message_xattr = "user.upac.tx.message"
+
+[transaction.kind]
+bootstrap = "bootstrap"
+install = "install"
+update = "update"
+uninstall = "uninstall"
+files = "files"
 
 # sysroot_root_mode is the permission set of the physical partition's top directory: only root
 # may look into the deploys and the repository it holds.

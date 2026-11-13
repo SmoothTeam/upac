@@ -11,7 +11,7 @@ use std::str::from_utf8;
 use composefs::generic_tree::{LeafContent, LeafId, Stat};
 use composefs::tree::RegularFile;
 
-use upac_types::package::{PackageId, PackageMeta, PackageTrigger, TriggerPosition};
+use crate::package::{PackageId, PackageMeta, PackageTrigger, TriggerPosition};
 
 use super::error::DatabaseError;
 use super::{PackageNodeId, PackageNodeKind};

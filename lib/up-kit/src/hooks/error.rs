@@ -10,7 +10,7 @@ use std::str::Utf8Error;
 use nix::errno::Errno;
 use toml::de::Error as TomlError;
 
-use upac_types::error::ErrorKind;
+use crate::error::ErrorKind;
 
 use crate::pki::error::PkiError;
 

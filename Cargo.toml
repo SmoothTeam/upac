@@ -5,8 +5,7 @@ members = [
     "cli/up-sign",
     "cli/up-setup",
     "lib/up-kit",
-    "lib/up-kit/macro",
-    "lib/up-kit/types",
+    "lib/up-macro",
     "lib/up",
     "lib/up-sp",
     "plugin/boot/boot-kit",
@@ -46,8 +45,7 @@ str_to_string = "warn"
 
 [workspace.dependencies]
 upac-lib-kit            = { path = "lib/up-kit" }
-upac-lib-macro          = { path = "lib/up-kit/macro" }
-upac-lib-types          = { path = "lib/up-kit/types" }
+upac-lib-macro          = { path = "lib/up-macro" }
 upac-lib-decoder-kit    = { path = "plugin/decode/decode-kit" }
 upac-lib-booter-kit     = { path = "plugin/boot/boot-kit" }
 

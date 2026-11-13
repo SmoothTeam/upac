@@ -16,8 +16,8 @@ use zstd::stream::read::Decoder as ZstdDecoder;
 
 use upac_decoder_kit::ObjectStore;
 
-use upac_types::CancelToken;
-use upac_types::decoder::DecodeError;
+use upac_kit::CancelToken;
+use upac_kit::decoder::DecodeError;
 
 use super::layout::control::ENTRY as CONTROL_ENTRY;
 use super::layout::copyright::{DIR_PREFIX, ENTRY_SUFFIX, LICENSE_PREFIX};

@@ -29,7 +29,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 upac-lib-decoder-kit = { workspace = true }
-upac-lib-types       = { workspace = true }
+upac-lib-kit         = { workspace = true }
 
 composefs     = { workspace = true }
 cpio          = { workspace = true }

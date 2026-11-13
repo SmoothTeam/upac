@@ -5,7 +5,7 @@
 
 use linux_raw_sys::general::{CAP_LAST_CAP, VFS_CAP_FLAGS_EFFECTIVE, VFS_CAP_REVISION_2, XATTR_NAME_CAPS};
 
-use upac_types::decoder::DecodeError;
+use upac_kit::decoder::DecodeError;
 
 use super::layout::capabilities::{ALL, NAMES, PREFIX};
 

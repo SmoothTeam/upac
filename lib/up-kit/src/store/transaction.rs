@@ -11,7 +11,7 @@ use std::str::from_utf8;
 use composefs::generic_tree::{LeafContent, Stat};
 use composefs::tree::RegularFile;
 
-use upac_types::entry::TransactionEntry;
+use crate::entry::TransactionEntry;
 
 use super::error::DatabaseError;
 

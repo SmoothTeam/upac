@@ -12,7 +12,7 @@ use composefs::repository::RepositoryOpenError;
 
 use hex::FromHexError;
 
-use upac_types::error::ErrorKind;
+use crate::error::ErrorKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RepoError {

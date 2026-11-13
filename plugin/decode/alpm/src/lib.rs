@@ -5,16 +5,11 @@
 
 use std::path::Path;
 
-use upac_abi::DECODER_ABI_VERSION;
-use upac_abi::request::CDecodeRequest;
-use upac_abi::response::CDecodeResponse;
+use upac_decoder_kit::decode_package;
 
-use upac_decoder_kit::ObjectStore;
-
-use upac_types::DecodedPackageMeta;
-use upac_types::decoder::{DecodeError, DecodeMeta, plugin_status};
-use upac_types::request::DecodeRequest;
-use upac_types::response::DecodeResponse;
+use upac_kit::decoder::DecodeMeta;
+use upac_kit::request::CDecodeRequest;
+use upac_kit::{DECODER_ABI_VERSION, DecodedPackageMeta};
 
 use self::archive::AlpmArchive;
 use self::pkginfo::PkgInfo;
@@ -32,37 +27,20 @@ pub extern "C" fn decode_abi_version() -> u32 {
 }
 
 /// # Safety
-/// `request`, if non-null, must point to a valid, initialized `CDecodeRequest` for the duration
-/// of the call. `response_out`, if non-null, must point to writable, uninitialized
-/// `CDecodeResponse` storage that this function fully initializes on success.
+/// `request`, if non-null, must point to a valid, writable `CDecodeRequest` whose output fields are empty, for
+/// the duration of the call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn decode(request: *const CDecodeRequest, response_out: *mut CDecodeResponse) -> i32 {
-    fn decode_package(request: &CDecodeRequest) -> Result<CDecodeResponse, DecodeError> {
-        let request = DecodeRequest::try_from(request)?;
-        let package_path = Path::new(request.package_path);
+pub unsafe extern "C" fn decode(request: *mut CDecodeRequest) -> i32 {
+    unsafe {
+        decode_package(request, |decode_request, objects| {
+            let package_path = Path::new(decode_request.package_path);
+            let archive = AlpmArchive::read(package_path, objects, decode_request.cancel_token)?;
 
-        request.checksum.verify(package_path, request.cancel_token)?;
+            let DecodedPackageMeta { meta, dependencies } =
+                PkgInfo(&archive.pkginfo).decode(decode_request.checksum)?;
+            let triggers = triggers::scan(archive.install.as_deref().unwrap_or_default());
 
-        let objects = ObjectStore::new(request.create_file, request.finish_file, request.store_ctx);
-        let archive = AlpmArchive::read(package_path, &objects, request.cancel_token)?;
-
-        let DecodedPackageMeta { meta, dependencies } = PkgInfo(&archive.pkginfo).decode(request.checksum)?;
-        let triggers = triggers::scan(archive.install.as_deref().unwrap_or_default());
-
-        Ok(DecodeResponse {
-            meta,
-            dumpfile: archive.dumpfile,
-            dependencies,
-            triggers,
-        }
-        .into())
+            Ok((meta, archive.dumpfile, dependencies, triggers))
+        })
     }
-
-    if request.is_null() || response_out.is_null() {
-        return plugin_status(Err(DecodeError::InvalidRequest));
-    }
-
-    let result = decode_package(unsafe { &*request }).map(|response| unsafe { response_out.write(response) });
-
-    plugin_status(result)
 }

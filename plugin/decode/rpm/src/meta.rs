@@ -3,8 +3,8 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use upac_types::decoder::{DecodeError, DecodeMeta};
-use upac_types::{
+use upac_kit::decoder::{DecodeError, DecodeMeta};
+use upac_kit::{
     DecodedPackageMeta, PackageChecksum, PackageDependency, PackageMeta, Version, VersionConstraint, VersionRequirement,
 };
 

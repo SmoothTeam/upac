@@ -11,7 +11,7 @@ use composefs::tree::{Directory, FileSystem, Inode, RegularFile};
 
 use nix::sys::stat::Mode;
 
-use upac_types::package::ObjectID;
+use crate::package::ObjectID;
 
 use super::Tree;
 use super::error::RepoError;

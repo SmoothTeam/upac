@@ -31,7 +31,7 @@ use crate::CancelToken;
 use crate::decoder::DecodeError;
 use crate::error::ErrorKind;
 use crate::ffi::{COwned, CSlice, CVec};
-use crate::layout::trigger::{POST_INSTALL, POST_REMOVE, POST_UPGRADE, PRE_INSTALL, PRE_REMOVE, PRE_UPGRADE};
+use crate::layout::package::trigger::{POST_INSTALL, POST_REMOVE, POST_UPGRADE, PRE_INSTALL, PRE_REMOVE, PRE_UPGRADE};
 
 pub const OWNER_XATTR: &str = "user.upac.owner";
 pub const OWNER_SEPARATOR: &str = ":";

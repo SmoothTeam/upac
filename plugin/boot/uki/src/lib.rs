@@ -21,16 +21,14 @@ use udev::{Device, DeviceType};
 
 use uuid::Uuid;
 
-use upac_abi::BOOT_ABI_VERSION;
-use upac_abi::request::{CBootPluginEntryRequest, CBootPluginInstallRequest};
-use upac_abi::response::CBootPluginInfo;
-
 use upac_booter_kit::BootBackend;
 
-use upac_types::booter::{BootError, BootResourceKind};
-use upac_types::decoder::plugin_status;
-use upac_types::request::{BootPluginEntryRequest, BootPluginInstallRequest};
-use upac_types::response::BootPluginInfo;
+use upac_kit::booter::{BootError, BootPluginDescriptor, BootResourceKind};
+use upac_kit::decoder::plugin_status;
+use upac_kit::request::{
+    BootPluginEntryRequest, BootPluginInstallRequest, CBootPluginEntryRequest, CBootPluginInstallRequest,
+};
+use upac_kit::{BOOT_ABI_VERSION, CBootPluginDescriptor};
 
 use self::layout::device_path::{PARTITION_FORMAT, SECTOR_SIZE, SEPARATOR};
 use self::layout::efivarfs::PATH as EFIVARFS_PATH;
@@ -44,8 +42,8 @@ mod layout {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn boot_plugin_info() -> CBootPluginInfo {
-    BootPluginInfo {
+pub extern "C" fn boot_plugin_descriptor() -> CBootPluginDescriptor {
+    BootPluginDescriptor {
         abi_version: BOOT_ABI_VERSION,
         kind: BootResourceKind::Uki,
     }

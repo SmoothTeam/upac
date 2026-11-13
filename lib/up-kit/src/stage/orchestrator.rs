@@ -6,8 +6,8 @@
 use std::any::TypeId;
 use std::collections::HashSet;
 
-use upac_types::CancelToken;
-use upac_types::ProgressEvent;
+use crate::CancelToken;
+use crate::ProgressEvent;
 
 use super::StagePipelineError;
 use super::context::Context;

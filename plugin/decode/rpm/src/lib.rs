@@ -5,16 +5,12 @@
 
 use std::path::Path;
 
-use upac_abi::DECODER_ABI_VERSION;
-use upac_abi::request::CDecodeRequest;
-use upac_abi::response::CDecodeResponse;
-
 use upac_decoder_kit::ObjectStore;
 
-use upac_types::DecodedPackageMeta;
-use upac_types::decoder::{DecodeError, DecodeMeta, plugin_status};
-use upac_types::request::DecodeRequest;
-use upac_types::response::DecodeResponse;
+use upac_kit::decoder::{DecodeError, DecodeMeta, plugin_status};
+use upac_kit::request::{CDecodeRequest, DecodeRequest};
+use upac_kit::response::{CDecodeResponse, DecodeResponse};
+use upac_kit::{DECODER_ABI_VERSION, DecodedPackageMeta};
 
 use self::archive::RpmArchive;
 

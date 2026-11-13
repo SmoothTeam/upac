@@ -22,10 +22,10 @@ use zerocopy::FromBytes;
 
 use upac_composefs::tree::entry::TreeEntry;
 
-use upac_types::decoder::{DecodeError, ObjectFile, PackageTrigger};
-use upac_types::package::{OWNER_SEPARATOR, OWNER_XATTR, ObjectID};
-use upac_types::request::{CDecodeRequest, CreateFileFn, DecodeRequest, FinishFileFn, Output};
-use upac_types::{PLUGIN_SUCCESS_STATUS, PackageDependency, PackageMeta};
+use upac_kit::decoder::{DecodeError, ObjectFile, PackageTrigger};
+use upac_kit::package::{OWNER_SEPARATOR, OWNER_XATTR, ObjectID};
+use upac_kit::request::{CDecodeRequest, CreateFileFn, DecodeRequest, FinishFileFn, Output};
+use upac_kit::{PLUGIN_SUCCESS_STATUS, PackageDependency, PackageMeta};
 
 use self::layout::owners::ROOT as ROOT_OWNER;
 use self::layout::tar::XATTR_PREFIX;
