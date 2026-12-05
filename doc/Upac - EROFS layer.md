@@ -3,8 +3,8 @@
 ├── pkg/ — точка монтирования базы данных
 ├── bin -> usr/bin
 ├── sbin -> usr/bin
-├── lib -> usr/lib
-├── lib64 -> usr/lib/<primary>
+├── lib -> usr/lib/<triplex> - ссылка на выбранную архитектурную папку внутри usr/lib
+├── lib64 -> usr/lib/<triplex> - ссылка на выбранную архитектурную папку внутри usr/lib
 ├── etc/ — overlayfs: lower usr/share/factory/etc/
 │   └── upper -> /state/deploy/<digest>/etc/upper, work …/etc/work
 ├── var/ -> на разделе на запись; дерево и права — из factory/var, возможно overlayfs
