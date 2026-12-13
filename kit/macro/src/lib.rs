@@ -10,6 +10,7 @@ mod c_free;
 mod c_new;
 mod c_try_to_rust;
 mod c_validate;
+mod command_state;
 mod common;
 mod context_value;
 mod from_stage_index;
@@ -32,7 +33,7 @@ pub fn derive_c_new(input: TokenStream) -> TokenStream {
     c_new::expand(input)
 }
 
-#[proc_macro_derive(RustToC, attributes(out))]
+#[proc_macro_derive(RustToC, attributes(out, no_struct_size))]
 pub fn derive_rust_to_c(input: TokenStream) -> TokenStream {
     rust_to_c::expand(input)
 }
@@ -45,6 +46,11 @@ pub fn derive_c_try_to_rust(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(CValidate, attributes(optional, non_empty, bitflags, skip_if, out))]
 pub fn derive_c_validate(input: TokenStream) -> TokenStream {
     c_validate::expand(input)
+}
+
+#[proc_macro_derive(CommandState, attributes(command))]
+pub fn derive_command_state(input: TokenStream) -> TokenStream {
+    command_state::expand(input)
 }
 
 #[proc_macro_derive(ContextValue)]

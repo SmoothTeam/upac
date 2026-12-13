@@ -36,8 +36,11 @@ pub(crate) fn expand(input: TokenStream) -> TokenStream {
     };
 
     let validations: Vec<TokenStream2> = fields.iter().map(validate_field).collect();
+    let has_struct_size = fields
+        .iter()
+        .any(|field| field.ident.as_ref().is_some_and(|ident| ident == "struct_size"));
 
-    validate_impl(name, &validations).into()
+    validate_impl(name, has_struct_size, &validations).into()
 }
 
 fn is_attr_present(field: &Field, name: &str) -> bool {
@@ -72,7 +75,7 @@ fn check_empty(ident: &Ident, non_empty: bool) -> TokenStream2 {
     if non_empty {
         quote! {
             if self.#ident.len == 0 {
-                return Err(crate::error::AbiError::InvalidEntry);
+                return Err(crate::error::ErrorKind::InvalidEntry);
             }
         }
     } else {
@@ -125,7 +128,7 @@ fn validate_field_ptr(ident: &Ident, ptr: &TypePtr) -> TokenStream2 {
         quote! {
             unsafe {
                 if self.#ident.is_null() {
-                    return Err(crate::error::AbiError::InvalidEntry);
+                    return Err(crate::error::ErrorKind::InvalidEntry);
                 }
                 (*self.#ident).validate()?;
             }
@@ -144,7 +147,7 @@ fn validate_bitflags(ident: &Ident, field: &Field) -> SynResult<TokenStream2> {
 
     Ok(quote! {
         if self.#ident == 0 || self.#ident & !(#mask) != 0 {
-            return Err(crate::error::AbiError::InvalidEntry);
+            return Err(crate::error::ErrorKind::InvalidEntry);
         }
     })
 }
@@ -194,18 +197,21 @@ fn validate_field(field: &Field) -> TokenStream2 {
     }
 }
 
-fn validate_impl(name: &Ident, validations: &[TokenStream2]) -> TokenStream2 {
+fn validate_impl(name: &Ident, has_struct_size: bool, validations: &[TokenStream2]) -> TokenStream2 {
+    // A struct without `struct_size` (e.g. an ELF note descriptor) gets its size from its container.
+    let size_check = has_struct_size.then(|| quote! { crate::ffi::check_size::<#name>(self.struct_size)?; });
+
     quote! {
         impl #name {
-            pub unsafe fn validate(&self) -> Result<(), crate::error::AbiError> {
-                crate::ffi::check_size::<#name>(self.struct_size)?;
+            pub unsafe fn validate(&self) -> Result<(), crate::error::ErrorKind> {
+                #size_check
                 #(#validations)*
                 Ok(())
             }
         }
 
         impl crate::ffi::CValidatable for #name {
-            unsafe fn validate(&self) -> Result<(), crate::error::AbiError> {
+            unsafe fn validate(&self) -> Result<(), crate::error::ErrorKind> {
                 unsafe { #name::validate(self) }
             }
         }

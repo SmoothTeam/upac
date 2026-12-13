@@ -14,25 +14,19 @@ pub(crate) const PRIMITIVES: &[&str] = &[
     "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "bool", "f32", "f64",
 ];
 
-pub(crate) const PASSTHROUGH_TYPES: &[&str] = &[
-    "HookMessageFn",
-    "CreateFileFn",
-    "FinishFileFn",
-    "DecoderAbiVersionFn",
-    "DecodeFn",
-];
+pub(crate) const PASSTHROUGH_TYPES: &[&str] = &["HookMessageFn", "CreateFileFn", "FinishFileFn", "DecodeFn"];
 
 pub(crate) const ABI_ENUMS: &[&str] = &[
     "FileDiffKind",
     "PackageDiffKind",
-    "TransactionKind",
     "FsKind",
     "PartitionKind",
     "InitramfsGenerator",
     "BootResourceKind",
-    "ErrorDomain",
+    "Operation",
     "ErrorKind",
     "TriggerPosition",
+    "PluginKind",
 ];
 
 pub(crate) const VALIDATABLE_LIB_ENTRY_COMPOSITES: &[&str] = &[
@@ -52,8 +46,7 @@ pub(crate) const VALIDATABLE_LIB_PACKAGE_COMPOSITES: &[&str] = &[
     "CPackageTrigger",
 ];
 
-pub(crate) const VALIDATABLE_LIB_REQUEST_COMPOSITES: &[&str] =
-    &["CRequestBase", "CFileTransfer", "CPackageSource", "CDecoderSymbols"];
+pub(crate) const VALIDATABLE_LIB_REQUEST_COMPOSITES: &[&str] = &["CRequestBase", "CFileTransfer", "CPackageSource"];
 
 pub(crate) const VALIDATABLE_COMPOSITE_CATEGORIES: &[&[&str]] = &[
     VALIDATABLE_LIB_ENTRY_COMPOSITES,

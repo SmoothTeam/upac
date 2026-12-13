@@ -55,7 +55,10 @@ pub(crate) fn expand(input: TokenStream) -> TokenStream {
         field_values.push(quote! { #ident: #value, });
     }
 
-    let from_impl = to_c_impl(name, &c_name, lifetime.as_ref(), &field_values);
+    // `#[no_struct_size]` marks a C counterpart without a leading `struct_size` field.
+    let with_struct_size = !input.attrs.iter().any(|attr| attr.path().is_ident("no_struct_size"));
+
+    let from_impl = to_c_impl(name, &c_name, lifetime.as_ref(), with_struct_size, &field_values);
     let output_impl = output_impl(&c_name, lifetime.as_ref(), &out_fields);
 
     quote! {
@@ -73,7 +76,21 @@ fn string_ref_to_c(source: &TokenStream2) -> TokenStream2 {
     quote! { CSlice::from_owned(#source.as_bytes().to_vec()) }
 }
 
-fn option_to_c(source: &TokenStream2) -> TokenStream2 {
+fn option_to_c(source: &TokenStream2, segment: &PathSegment) -> TokenStream2 {
+    let is_abi_enum = generic_arg(segment)
+        .and_then(segment_name)
+        .is_some_and(|name| ABI_ENUMS.contains(&name.as_str()));
+
+    if is_abi_enum {
+        // An absent ABI enum travels as the all-ones value of its repr.
+        return quote! {
+            match #source {
+                Some(value) => value.into(),
+                None => !0,
+            }
+        };
+    }
+
     quote! { #source.into() }
 }
 
@@ -118,7 +135,7 @@ fn vec_to_c(source: &TokenStream2, segment: &PathSegment) -> TokenStream2 {
 fn field_path_to_c(source: &TokenStream2, segment: &PathSegment) -> TokenStream2 {
     match segment.ident.to_string().as_str() {
         "String" => string_to_c(source),
-        "Option" => option_to_c(source),
+        "Option" => option_to_c(source, segment),
         "Vec" => vec_to_c(source, segment),
         name if PRIMITIVES.contains(&name) || PASSTHROUGH_TYPES.contains(&name) => primitive_to_c(source),
         name if ABI_ENUMS.contains(&name) => abi_enum_to_c(source),
@@ -153,14 +170,18 @@ fn field_to_c(source: &TokenStream2, ty: &Type) -> TokenStream2 {
     }
 }
 
-fn to_c_impl(name: &Ident, c_name: &Ident, lifetime: Option<&Lifetime>, field_values: &[TokenStream2]) -> TokenStream2 {
+fn to_c_impl(
+    name: &Ident, c_name: &Ident, lifetime: Option<&Lifetime>, with_struct_size: bool, field_values: &[TokenStream2],
+) -> TokenStream2 {
+    let struct_size = with_struct_size.then(|| quote! { struct_size: ::std::mem::size_of::<#c_name>(), });
+
     match lifetime {
         Some(lifetime) => quote! {
             impl<#lifetime> From<#name<#lifetime>> for #c_name {
                 #[allow(unused_variables)]
                 fn from(value: #name<#lifetime>) -> Self {
                     #c_name {
-                        struct_size: ::std::mem::size_of::<#c_name>(),
+                        #struct_size
                         #(#field_values)*
                     }
                 }
@@ -171,7 +192,7 @@ fn to_c_impl(name: &Ident, c_name: &Ident, lifetime: Option<&Lifetime>, field_va
                 #[allow(unused_variables)]
                 fn from(value: #name) -> Self {
                     #c_name {
-                        struct_size: ::std::mem::size_of::<#c_name>(),
+                        #struct_size
                         #(#field_values)*
                     }
                 }

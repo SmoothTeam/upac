@@ -98,6 +98,15 @@ fn option_from_c(ident: &Ident, segment: &PathSegment) -> TokenStream2 {
 
     match segment_name(inner).as_deref() {
         Some("String") => quote! { Option::<&str>::try_from(&value.#ident)?.map(str::to_owned) },
+        Some(name) if ABI_ENUMS.contains(&name) => {
+            let rust_ty = format_ident!("{name}");
+            quote! {
+                match value.#ident {
+                    raw if raw == !0 => None,
+                    raw => Some(#rust_ty::try_from(raw)?),
+                }
+            }
+        }
         Some(name) if PASSTHROUGH_TYPES.contains(&name) => quote! { value.#ident },
         _ => quote! { compile_error!("CTryToRust: unsupported Option inner type") },
     }
@@ -115,7 +124,7 @@ fn vec_from_c(ident: &Ident, segment: &PathSegment) -> TokenStream2 {
                 unsafe { value.#ident.as_slice() }
                     .iter()
                     .map(<&str>::try_from)
-                    .collect::<Result<Vec<_>, crate::error::AbiError>>()?
+                    .collect::<Result<Vec<_>, crate::error::ErrorKind>>()?
             }
         };
     }
@@ -128,7 +137,7 @@ fn vec_from_c(ident: &Ident, segment: &PathSegment) -> TokenStream2 {
                     .iter()
                     .map(<&str>::try_from)
                     .map(|element| element.map(str::to_owned))
-                    .collect::<Result<Vec<_>, crate::error::AbiError>>()?
+                    .collect::<Result<Vec<_>, crate::error::ErrorKind>>()?
             }
         },
         Some(name) if PRIMITIVES.contains(&name) => quote! {
