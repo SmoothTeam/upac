@@ -8,7 +8,7 @@ use quote::quote;
 use syn::{Attribute, DeriveInput, Error, Field, Ident, Result as SynResult, Type, Visibility};
 
 use crate::c_try_to_rust::CTryToRust;
-use crate::common::{Errors, FieldAttrs, Macro, StructInput, join, named_fields};
+use crate::common::{Errors, FieldAttrs, Macro, StructInput};
 use crate::rust_to_c::RustToC;
 
 pub(crate) struct CStruct<'input> {
@@ -34,7 +34,7 @@ impl<'input> Macro<'input> for CStruct<'input> {
     const NAME: &'static str = "CStruct";
 
     fn parse(input: &'input DeriveInput) -> SynResult<Self> {
-        let (parsed, fields) = join(StructInput::parse(input, Self::NAME), Self::fields(input))?;
+        let (parsed, fields) = Errors::join(StructInput::parse(input, Self::NAME), Self::fields(input))?;
 
         Ok(CStruct {
             rust_to_c: RustToC::for_generated(parsed.clone()),
@@ -120,7 +120,7 @@ impl<'input> Macro<'input> for CStruct<'input> {
 impl<'input> CStruct<'input> {
     fn fields(input: &'input DeriveInput) -> SynResult<Vec<CField<'input>>> {
         let mut errors = Errors::default();
-        let fields = named_fields(input, Self::NAME)?
+        let fields = StructInput::named_fields(input, Self::NAME)?
             .iter()
             .filter_map(|field| errors.push(CField::parse(field)))
             .collect();

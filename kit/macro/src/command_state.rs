@@ -7,7 +7,7 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::{DeriveInput, Error, Expr, ExprLit, Ident, Lit, Result as SynResult, Token};
 
-use crate::common::{EnumInput, Errors, Macro, join};
+use crate::common::{EnumInput, Errors, Macro};
 
 pub(crate) struct CommandState<'input> {
     input: EnumInput<'input>,
@@ -20,7 +20,7 @@ impl<'input> Macro<'input> for CommandState<'input> {
     const NAME: &'static str = "CommandState";
 
     fn parse(input: &'input DeriveInput) -> SynResult<Self> {
-        let (operation, parsed) = join(Self::operation(input), EnumInput::parse(input, Self::NAME))?;
+        let (operation, parsed) = Errors::join(Self::operation(input), EnumInput::parse(input, Self::NAME))?;
 
         let Some(first) = parsed.variants.first() else {
             return Err(Error::new_spanned(

@@ -7,7 +7,7 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::{ToTokens, format_ident, quote_spanned};
 use syn::{Attribute, DeriveInput, Error, GenericArgument, Ident, LitInt, PathArguments, Result as SynResult, Type};
 
-use crate::common::{Errors, Macro, is_phantom, named_fields};
+use crate::common::{Errors, Macro, StructInput};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0100_0000_01b3;
@@ -184,9 +184,9 @@ impl CLayout<'_> {
             .iter()
             .filter(|attr| attr.path().is_ident("repr"))
             .map(|attr| format!("{};", attr.meta.to_token_stream()));
-        let fields = named_fields(input, Self::NAME)?
+        let fields = StructInput::named_fields(input, Self::NAME)?
             .iter()
-            .filter(|field| !is_phantom(&field.ty))
+            .filter(|field| !StructInput::is_phantom(&field.ty))
             .map(|field| {
                 format!(
                     "{}:{};",

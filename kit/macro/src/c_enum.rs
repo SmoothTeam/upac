@@ -7,7 +7,7 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::{quote, quote_spanned};
 use syn::{DeriveInput, Error, Ident, Result as SynResult};
 
-use crate::common::{EnumInput, Macro, join, repr_ident};
+use crate::common::{EnumInput, Errors, Macro};
 
 const REPRS: &[&str] = &["u8", "u16", "u32", "i32"];
 
@@ -22,7 +22,7 @@ impl<'input> Macro<'input> for CEnum<'input> {
     const NAME: &'static str = "CEnum";
 
     fn parse(input: &'input DeriveInput) -> SynResult<Self> {
-        let (input, repr) = join(EnumInput::parse(input, Self::NAME), Self::repr(input))?;
+        let (input, repr) = Errors::join(EnumInput::parse(input, Self::NAME), Self::repr(input))?;
 
         Ok(CEnum { input, repr })
     }
@@ -58,7 +58,7 @@ impl CEnum<'_> {
     }
 
     fn repr(input: &DeriveInput) -> SynResult<Ident> {
-        repr_ident(&input.attrs, REPRS)?.ok_or_else(|| {
+        EnumInput::repr(&input.attrs, REPRS)?.ok_or_else(|| {
             Error::new_spanned(
                 &input.ident,
                 "CEnum requires #[repr(u8)], #[repr(u16)], #[repr(u32)] or #[repr(i32)]",

@@ -10,80 +10,8 @@ use syn::punctuated::Punctuated;
 use syn::token::{Comma, Paren};
 use syn::{
     Attribute, Data, DeriveInput, Error, Expr, Field, Fields, Generics, Ident, Lifetime, Result as SynResult, Type,
-    Variant, parenthesized,
+    parenthesized,
 };
-
-pub(crate) fn named_fields<'input>(
-    input: &'input DeriveInput, derive: &str,
-) -> SynResult<&'input Punctuated<Field, Comma>> {
-    let Data::Struct(data) = &input.data else {
-        return Err(Error::new_spanned(
-            &input.ident,
-            format!("{derive} only supports structs"),
-        ));
-    };
-
-    let Fields::Named(fields) = &data.fields else {
-        return Err(Error::new_spanned(
-            &input.ident,
-            format!("{derive} only supports structs with named fields"),
-        ));
-    };
-
-    Ok(&fields.named)
-}
-
-fn field_ident<'field>(field: &'field Field, derive: &str) -> SynResult<&'field Ident> {
-    field
-        .ident
-        .as_ref()
-        .ok_or_else(|| Error::new_spanned(field, format!("{derive} only supports named fields")))
-}
-
-fn unit_variants<'input>(input: &'input DeriveInput, derive: &str) -> SynResult<&'input Punctuated<Variant, Comma>> {
-    let Data::Enum(data) = &input.data else {
-        return Err(Error::new_spanned(
-            &input.ident,
-            format!("{derive} only supports enums"),
-        ));
-    };
-
-    let mut errors = Errors::default();
-
-    for variant in data
-        .variants
-        .iter()
-        .filter(|variant| !matches!(variant.fields, Fields::Unit))
-    {
-        errors.add(Error::new_spanned(
-            variant,
-            format!("{derive} only supports fieldless variants"),
-        ));
-    }
-
-    errors.finish()?;
-
-    Ok(&data.variants)
-}
-
-fn first_lifetime(input: &DeriveInput) -> Option<&Lifetime> {
-    input.generics.lifetimes().next().map(|param| &param.lifetime)
-}
-
-pub(crate) fn is_phantom(ty: &Type) -> bool {
-    match ty {
-        Type::Path(path) => path
-            .path
-            .segments
-            .last()
-            .is_some_and(|segment| segment.ident == "PhantomData"),
-        _ => false,
-    }
-}
-
-pub(crate) fn lifetime_params(lifetime: Option<&Lifetime>) -> TokenStream2 {
-    lifetime.map(|lifetime| quote! { <#lifetime> }).unwrap_or_default()
-}
 
 pub(crate) trait Macro<'input>: Sized {
     type Input: 'input;
@@ -93,28 +21,17 @@ pub(crate) trait Macro<'input>: Sized {
     fn parse(input: &'input Self::Input) -> SynResult<Self>;
 
     fn expand(&self) -> TokenStream2;
-}
 
-pub(crate) fn expand<'input, Item: Macro<'input>>(input: &'input Item::Input) -> TokenStream {
-    Item::parse(input)
-        .map(|derive| derive.expand())
-        .unwrap_or_else(Error::into_compile_error)
-        .into()
+    fn derive(input: &'input Self::Input) -> TokenStream {
+        Self::parse(input)
+            .map(|parsed| parsed.expand())
+            .unwrap_or_else(Error::into_compile_error)
+            .into()
+    }
 }
 
 #[derive(Default)]
 pub(crate) struct Errors(Option<Error>);
-
-pub(crate) fn join<First, Second>(first: SynResult<First>, second: SynResult<Second>) -> SynResult<(First, Second)> {
-    match (first, second) {
-        (Ok(first), Ok(second)) => Ok((first, second)),
-        (Err(mut first), Err(second)) => {
-            first.combine(second);
-            Err(first)
-        }
-        (Err(error), Ok(_)) | (Ok(_), Err(error)) => Err(error),
-    }
-}
 
 impl Errors {
     pub(crate) fn add(&mut self, error: Error) {
@@ -130,6 +47,19 @@ impl Errors {
 
     pub(crate) fn finish(self) -> SynResult<()> {
         self.0.map_or(Ok(()), Err)
+    }
+
+    pub(crate) fn join<First, Second>(
+        first: SynResult<First>, second: SynResult<Second>,
+    ) -> SynResult<(First, Second)> {
+        match (first, second) {
+            (Ok(first), Ok(second)) => Ok((first, second)),
+            (Err(mut first), Err(second)) => {
+                first.combine(second);
+                Err(first)
+            }
+            (Err(error), Ok(_)) | (Ok(_), Err(error)) => Err(error),
+        }
     }
 }
 
@@ -155,11 +85,11 @@ impl<'input> StructInput<'input> {
 
         let no_struct_size = errors.push(Self::no_struct_size(&input.attrs)).unwrap_or_default();
 
-        for (index, field) in named_fields(input, derive)?.iter().enumerate() {
+        for (index, field) in Self::named_fields(input, derive)?.iter().enumerate() {
             if field.ident.as_ref().is_some_and(|ident| ident == "struct_size") {
                 struct_size = true;
                 errors.push(Self::struct_size_field(field, index, no_struct_size));
-            } else if is_phantom(&field.ty) {
+            } else if Self::is_phantom(&field.ty) {
                 marker = field.ident.as_ref();
             } else if let Some(spec) = errors.push(FieldSpec::parse(field, derive)) {
                 fields.push(spec);
@@ -171,7 +101,7 @@ impl<'input> StructInput<'input> {
         Ok(StructInput {
             name: &input.ident,
             generics: &input.generics,
-            lifetime: first_lifetime(input),
+            lifetime: input.generics.lifetimes().next().map(|param| &param.lifetime),
             no_struct_size,
             struct_size,
             marker,
@@ -235,7 +165,38 @@ impl<'input> StructInput<'input> {
     }
 
     pub(crate) fn lifetime_params(&self) -> TokenStream2 {
-        lifetime_params(self.lifetime)
+        self.lifetime.map(|lifetime| quote! { <#lifetime> }).unwrap_or_default()
+    }
+
+    pub(crate) fn named_fields(
+        input: &'input DeriveInput, derive: &str,
+    ) -> SynResult<&'input Punctuated<Field, Comma>> {
+        let Data::Struct(data) = &input.data else {
+            return Err(Error::new_spanned(
+                &input.ident,
+                format!("{derive} only supports structs"),
+            ));
+        };
+
+        let Fields::Named(fields) = &data.fields else {
+            return Err(Error::new_spanned(
+                &input.ident,
+                format!("{derive} only supports structs with named fields"),
+            ));
+        };
+
+        Ok(&fields.named)
+    }
+
+    pub(crate) fn is_phantom(ty: &Type) -> bool {
+        match ty {
+            Type::Path(path) => path
+                .path
+                .segments
+                .last()
+                .is_some_and(|segment| segment.ident == "PhantomData"),
+            _ => false,
+        }
     }
 }
 
@@ -249,7 +210,10 @@ pub(crate) struct FieldSpec<'input> {
 impl<'input> FieldSpec<'input> {
     pub(crate) fn parse(field: &'input Field, derive: &str) -> SynResult<Self> {
         Ok(FieldSpec {
-            ident: field_ident(field, derive)?,
+            ident: field
+                .ident
+                .as_ref()
+                .ok_or_else(|| Error::new_spanned(field, format!("{derive} only supports named fields")))?,
             ty: &field.ty,
             attrs: FieldAttrs::parse(&field.attrs)?,
         })
@@ -328,7 +292,30 @@ pub(crate) struct EnumInput<'input> {
 
 impl<'input> EnumInput<'input> {
     pub(crate) fn parse(input: &'input DeriveInput, derive: &str) -> SynResult<Self> {
-        let variants = unit_variants(input, derive)?
+        let Data::Enum(data) = &input.data else {
+            return Err(Error::new_spanned(
+                &input.ident,
+                format!("{derive} only supports enums"),
+            ));
+        };
+
+        let mut errors = Errors::default();
+
+        for variant in data
+            .variants
+            .iter()
+            .filter(|variant| !matches!(variant.fields, Fields::Unit))
+        {
+            errors.add(Error::new_spanned(
+                variant,
+                format!("{derive} only supports fieldless variants"),
+            ));
+        }
+
+        errors.finish()?;
+
+        let variants = data
+            .variants
             .iter()
             .map(|variant| VariantSpec {
                 ident: &variant.ident,
@@ -341,38 +328,38 @@ impl<'input> EnumInput<'input> {
             variants,
         })
     }
+
+    pub(crate) fn repr(attrs: &[Attribute], allowed: &[&str]) -> SynResult<Option<Ident>> {
+        let mut repr = None;
+        let mut errors = Errors::default();
+
+        for attr in attrs.iter().filter(|attr| attr.path().is_ident("repr")) {
+            let parsed = attr.parse_nested_meta(|meta| {
+                if meta.input.peek(Paren) {
+                    let content;
+                    parenthesized!(content in meta.input);
+                    content.parse::<TokenStream2>()?;
+                }
+
+                if let Some(ident) = meta.path.get_ident()
+                    && allowed.contains(&ident.to_string().as_str())
+                {
+                    repr = Some(ident.clone());
+                }
+
+                Ok(())
+            });
+
+            errors.push(parsed);
+        }
+
+        errors.finish()?;
+
+        Ok(repr)
+    }
 }
 
 pub(crate) struct VariantSpec<'input> {
     pub ident: &'input Ident,
     pub discriminant: Option<&'input Expr>,
-}
-
-pub(crate) fn repr_ident(attrs: &[Attribute], allowed: &[&str]) -> SynResult<Option<Ident>> {
-    let mut repr = None;
-    let mut errors = Errors::default();
-
-    for attr in attrs.iter().filter(|attr| attr.path().is_ident("repr")) {
-        let parsed = attr.parse_nested_meta(|meta| {
-            if meta.input.peek(Paren) {
-                let content;
-                parenthesized!(content in meta.input);
-                content.parse::<TokenStream2>()?;
-            }
-
-            if let Some(ident) = meta.path.get_ident()
-                && allowed.contains(&ident.to_string().as_str())
-            {
-                repr = Some(ident.clone());
-            }
-
-            Ok(())
-        });
-
-        errors.push(parsed);
-    }
-
-    errors.finish()?;
-
-    Ok(repr)
 }
