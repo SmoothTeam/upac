@@ -3,77 +3,141 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
-use quote::quote;
-use syn::{Attribute, Data, DeriveInput, Error, Fields, Ident, parse_macro_input};
+use quote::{quote, quote_spanned};
+use syn::{DeriveInput, Error, Ident, Result as SynResult};
+
+use crate::common::{EnumInput, Macro, join, repr_ident};
 
 const REPRS: &[&str] = &["u8", "u16", "u32", "i32"];
 
-pub(crate) fn expand(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
-    let name = &input.ident;
+pub(crate) struct CEnum<'input> {
+    input: EnumInput<'input>,
+    repr: Ident,
+}
 
-    let variants = match &input.data {
-        Data::Enum(data_enum) => &data_enum.variants,
-        _ => {
-            return Error::new_spanned(name, "CEnum only supports enums")
-                .to_compile_error()
-                .into();
-        }
-    };
+impl<'input> Macro<'input> for CEnum<'input> {
+    type Input = DeriveInput;
 
-    let Some(repr) = repr_type(&input.attrs) else {
-        return Error::new_spanned(
-            name,
-            "CEnum requires #[repr(u8)], #[repr(u16)], #[repr(u32)] or #[repr(i32)]",
-        )
-        .to_compile_error()
-        .into();
-    };
+    const NAME: &'static str = "CEnum";
 
-    let mut arms = Vec::new();
+    fn parse(input: &'input DeriveInput) -> SynResult<Self> {
+        let (input, repr) = join(EnumInput::parse(input, Self::NAME), Self::repr(input))?;
 
-    for variant in variants {
-        if !matches!(variant.fields, Fields::Unit) {
-            return Error::new_spanned(variant, "CEnum only supports fieldless variants")
-                .to_compile_error()
-                .into();
-        }
-
-        let variant_ident = &variant.ident;
-        arms.push(quote! {
-            value if value == Self::#variant_ident as #repr => Ok(Self::#variant_ident),
-        });
+        Ok(CEnum { input, repr })
     }
 
-    c_enum_impl(name, &repr, &arms).into()
+    fn expand(&self) -> TokenStream2 {
+        let none_checks = self.none_checks();
+        let impl_repr_conversions = self.impl_repr_conversions();
+        let impl_c_traits = self.impl_c_traits();
+
+        quote! {
+            #none_checks
+            #impl_repr_conversions
+            #impl_c_traits
+        }
+    }
 }
 
-fn repr_type(attrs: &[Attribute]) -> Option<Ident> {
-    attrs
-        .iter()
-        .filter(|attr| attr.path().is_ident("repr"))
-        .find_map(|attr| attr.parse_args::<Ident>().ok())
-        .filter(|repr| REPRS.contains(&repr.to_string().as_str()))
-}
+impl CEnum<'_> {
+    fn none_checks(&self) -> TokenStream2 {
+        let name = self.input.name;
+        let repr = &self.repr;
 
-fn c_enum_impl(name: &Ident, repr: &Ident, arms: &[TokenStream2]) -> TokenStream2 {
-    quote! {
-        impl TryFrom<#repr> for #name {
-            type Error = crate::error::ErrorKind;
+        let checks = self.input.variants.iter().map(|variant| {
+            let variant_ident = variant.ident;
+            let message = format!("{name}::{variant_ident} uses !0, which is reserved for None in Option<{name}>");
 
-            fn try_from(value: #repr) -> Result<Self, crate::error::ErrorKind> {
-                match value {
-                    #(#arms)*
-                    _ => Err(crate::error::ErrorKind::InvalidEntry),
+            quote_spanned! { variant_ident.span() =>
+                const _: () = assert!(#name::#variant_ident as #repr != !0, #message);
+            }
+        });
+
+        quote! { #(#checks)* }
+    }
+
+    fn repr(input: &DeriveInput) -> SynResult<Ident> {
+        repr_ident(&input.attrs, REPRS)?.ok_or_else(|| {
+            Error::new_spanned(
+                &input.ident,
+                "CEnum requires #[repr(u8)], #[repr(u16)], #[repr(u32)] or #[repr(i32)]",
+            )
+        })
+    }
+
+    fn impl_repr_conversions(&self) -> TokenStream2 {
+        let name = &self.input.name;
+        let repr = &self.repr;
+
+        let arms = self.input.variants.iter().map(|variant| {
+            let variant_ident = &variant.ident;
+            quote! {
+                value if value == Self::#variant_ident as #repr => Ok(Self::#variant_ident),
+            }
+        });
+
+        quote! {
+            impl TryFrom<#repr> for #name {
+                type Error = ::up_abi_kit::error::ErrorKind;
+
+                fn try_from(value: #repr) -> Result<Self, ::up_abi_kit::error::ErrorKind> {
+                    match value {
+                        #(#arms)*
+                        _ => Err(::up_abi_kit::error::ErrorKind::InvalidEntry),
+                    }
+                }
+            }
+
+            impl From<#name> for #repr {
+                fn from(value: #name) -> Self {
+                    value as #repr
                 }
             }
         }
+    }
 
-        impl From<#name> for #repr {
-            fn from(value: #name) -> Self {
-                value as #repr
+    fn impl_c_traits(&self) -> TokenStream2 {
+        let name = &self.input.name;
+        let repr = &self.repr;
+
+        quote! {
+            impl ::up_abi_kit::ffi::IntoC for #name {
+                type C = #repr;
+
+                fn into_c(self) -> #repr {
+                    self.into()
+                }
+            }
+
+            impl<'data> ::up_abi_kit::ffi::FromC<'data> for #name {
+                type C = #repr;
+
+                fn from_c(value: &'data #repr) -> Result<Self, ::up_abi_kit::error::ErrorKind> {
+                    Self::try_from(*value)
+                }
+            }
+
+            impl ::up_abi_kit::ffi::IntoC for Option<#name> {
+                type C = #repr;
+
+                fn into_c(self) -> #repr {
+                    match self {
+                        Some(value) => value.into(),
+                        None => !0,
+                    }
+                }
+            }
+
+            impl<'data> ::up_abi_kit::ffi::FromC<'data> for Option<#name> {
+                type C = #repr;
+
+                fn from_c(value: &'data #repr) -> Result<Self, ::up_abi_kit::error::ErrorKind> {
+                    match *value {
+                        raw if raw == !0 => Ok(None),
+                        raw => #name::try_from(raw).map(Some),
+                    }
+                }
             }
         }
     }

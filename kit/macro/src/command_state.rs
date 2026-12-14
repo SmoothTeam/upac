@@ -3,90 +3,100 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Expr, ExprLit, Fields, Ident, Lit, Result as SynResult, parse_macro_input};
+use syn::{DeriveInput, Error, Expr, ExprLit, Ident, Lit, Result as SynResult, Token};
 
-pub(crate) fn expand(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
+use crate::common::{EnumInput, Errors, Macro, join};
 
-    match command_state_impl(&input) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+pub(crate) struct CommandState<'input> {
+    input: EnumInput<'input>,
+    operation: Ident,
 }
 
-fn command_state_impl(input: &DeriveInput) -> SynResult<TokenStream2> {
-    let name = &input.ident;
+impl<'input> Macro<'input> for CommandState<'input> {
+    type Input = DeriveInput;
 
-    let Data::Enum(data_enum) = &input.data else {
-        return Err(Error::new_spanned(name, "CommandState only supports enums"));
-    };
+    const NAME: &'static str = "CommandState";
 
-    if let Some(variant) = data_enum
-        .variants
-        .iter()
-        .find(|variant| !matches!(variant.fields, Fields::Unit))
-    {
-        return Err(Error::new_spanned(
-            variant,
-            "CommandState only supports fieldless variants",
-        ));
+    fn parse(input: &'input DeriveInput) -> SynResult<Self> {
+        let (operation, parsed) = join(Self::operation(input), EnumInput::parse(input, Self::NAME))?;
+
+        let Some(first) = parsed.variants.first() else {
+            return Err(Error::new_spanned(
+                parsed.name,
+                "CommandState requires at least one variant",
+            ));
+        };
+
+        if !Self::is_zero(first.discriminant) {
+            return Err(Error::new_spanned(
+                first.ident,
+                "CommandState requires the first variant to be 0",
+            ));
+        }
+
+        Ok(CommandState {
+            input: parsed,
+            operation,
+        })
     }
 
-    let Some(first) = data_enum.variants.first() else {
-        return Err(Error::new_spanned(name, "CommandState requires at least one variant"));
-    };
+    fn expand(&self) -> TokenStream2 {
+        let name = &self.input.name;
+        let operation = &self.operation;
 
-    if !is_zero(first.discriminant.as_ref().map(|(_, expr)| expr)) {
-        return Err(Error::new_spanned(
-            first,
-            "CommandState requires the first variant to be 0",
-        ));
-    }
+        quote! {
+            impl ::up_abi_kit::state::CommandState for #name {
+                const OPERATION: ::up_abi_kit::state::Operation = ::up_abi_kit::state::Operation::#operation;
 
-    let operation = operation(input)?;
-
-    Ok(quote! {
-        impl ::up_abi_kit::state::CommandState for #name {
-            const OPERATION: ::up_abi_kit::state::Operation = ::up_abi_kit::state::Operation::#operation;
-
-            fn as_u32(self) -> u32 {
-                self as u32
+                fn as_u32(self) -> u32 {
+                    self as u32
+                }
             }
         }
-    })
-}
-
-fn is_zero(discriminant: Option<&Expr>) -> bool {
-    match discriminant {
-        None => true,
-        Some(Expr::Lit(ExprLit {
-            lit: Lit::Int(value), ..
-        })) => value.base10_parse::<u64>().is_ok_and(|value| value == 0),
-        Some(_) => false,
     }
 }
 
-fn operation(input: &DeriveInput) -> SynResult<Ident> {
-    let Some(attr) = input.attrs.iter().find(|attr| attr.path().is_ident("command")) else {
-        return Err(Error::new_spanned(
-            &input.ident,
-            "CommandState requires #[command(operation = Variant)]",
-        ));
-    };
-
-    let mut operation = None;
-
-    attr.parse_nested_meta(|meta| {
-        if meta.path.is_ident("operation") {
-            operation = Some(meta.value()?.parse::<Ident>()?);
-            Ok(())
-        } else {
-            Err(meta.error("expected `operation = Variant`"))
+impl CommandState<'_> {
+    fn is_zero(discriminant: Option<&Expr>) -> bool {
+        match discriminant {
+            None => true,
+            Some(Expr::Lit(ExprLit {
+                lit: Lit::Int(value), ..
+            })) => value.base10_parse::<u64>().is_ok_and(|value| value == 0),
+            Some(_) => false,
         }
-    })?;
+    }
 
-    operation.ok_or_else(|| Error::new_spanned(attr, "expected `operation = Variant`"))
+    fn operation(input: &DeriveInput) -> SynResult<Ident> {
+        let Some(attr) = input.attrs.iter().find(|attr| attr.path().is_ident("command")) else {
+            return Err(Error::new_spanned(
+                &input.ident,
+                "CommandState requires #[command(operation = Variant)]",
+            ));
+        };
+
+        let mut operation = None;
+        let mut errors = Errors::default();
+
+        attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("operation") {
+                operation = Some(meta.value()?.parse::<Ident>()?);
+                return Ok(());
+            }
+
+            errors.add(meta.error("expected `operation = Variant`"));
+
+            if meta.input.peek(Token![=]) {
+                meta.value()?.parse::<Expr>()?;
+            }
+
+            Ok(())
+        })?;
+
+        errors.finish()?;
+
+        operation.ok_or_else(|| Error::new_spanned(attr, "expected `operation = Variant`"))
+    }
 }

@@ -3,49 +3,44 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Fields, Ident, parse_macro_input};
+use syn::{DeriveInput, Result as SynResult};
 
-pub(crate) fn expand(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
-    let name = &input.ident;
+use crate::common::{EnumInput, Macro};
 
-    let variants = match &input.data {
-        Data::Enum(data_enum) => &data_enum.variants,
-        _ => {
-            return Error::new_spanned(name, "FromStageIndex only supports enums")
-                .to_compile_error()
-                .into();
-        }
-    };
-
-    let mut arms = Vec::new();
-
-    for (index, variant) in variants.iter().enumerate() {
-        if !matches!(variant.fields, Fields::Unit) {
-            return Error::new_spanned(variant, "FromStageIndex only supports fieldless variants")
-                .to_compile_error()
-                .into();
-        }
-
-        let variant_ident = &variant.ident;
-        arms.push(quote! {
-            #index => Self::#variant_ident,
-        });
-    }
-
-    from_stage_index_impl(name, &arms).into()
+pub(crate) struct FromStageIndex<'input> {
+    input: EnumInput<'input>,
 }
 
-fn from_stage_index_impl(name: &Ident, arms: &[TokenStream2]) -> TokenStream2 {
-    quote! {
-        impl #name {
-            pub fn from_stage_index(index: usize) -> Self {
-                match index {
-                    #(#arms)*
-                    _ => unreachable!(),
+impl<'input> Macro<'input> for FromStageIndex<'input> {
+    type Input = DeriveInput;
+
+    const NAME: &'static str = "FromStageIndex";
+
+    fn parse(input: &'input DeriveInput) -> SynResult<Self> {
+        Ok(FromStageIndex {
+            input: EnumInput::parse(input, Self::NAME)?,
+        })
+    }
+
+    fn expand(&self) -> TokenStream2 {
+        let name = &self.input.name;
+
+        let arms = self.input.variants.iter().enumerate().map(|(index, variant)| {
+            let variant_ident = &variant.ident;
+            quote! {
+                #index => Self::#variant_ident,
+            }
+        });
+
+        quote! {
+            impl #name {
+                pub fn from_stage_index(index: usize) -> Self {
+                    match index {
+                        #(#arms)*
+                        _ => unreachable!(),
+                    }
                 }
             }
         }

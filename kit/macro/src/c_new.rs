@@ -3,67 +3,66 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Fields, parse_macro_input};
+use syn::{DeriveInput, Result as SynResult};
 
-use crate::common::is_out_field;
+use crate::common::{Macro, StructInput};
 
-pub(crate) fn expand(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
-    let name = &input.ident;
+pub(crate) struct CNew<'input> {
+    input: StructInput<'input>,
+}
 
-    let fields = match &input.data {
-        Data::Struct(s) => match &s.fields {
-            Fields::Named(named) => &named.named,
-            _ => {
-                return Error::new_spanned(name, "CNew only supports structs with named fields")
-                    .to_compile_error()
-                    .into();
-            }
-        },
-        _ => {
-            return Error::new_spanned(name, "CNew only supports structs")
-                .to_compile_error()
-                .into();
-        }
-    };
+impl<'input> Macro<'input> for CNew<'input> {
+    type Input = DeriveInput;
 
-    let mut params: Vec<TokenStream2> = Vec::new();
-    let mut field_values: Vec<TokenStream2> = Vec::new();
+    const NAME: &'static str = "CNew";
 
-    for field in fields {
-        let Some(ident) = field.ident.as_ref() else {
-            return Error::new_spanned(field, "CNew only supports named fields")
-                .to_compile_error()
-                .into();
-        };
-
-        if ident == "struct_size" {
-            continue;
-        }
-
-        if is_out_field(field) {
-            field_values.push(quote! { #ident: Default::default() });
-            continue;
-        }
-
-        let ty = &field.ty;
-        params.push(quote! { #ident: #ty });
-        field_values.push(quote! { #ident });
+    fn parse(input: &'input DeriveInput) -> SynResult<Self> {
+        Ok(CNew {
+            input: StructInput::parse(input, Self::NAME)?,
+        })
     }
 
-    quote! {
-        impl #name {
-            #[allow(clippy::too_many_arguments)]
-            pub fn new(#(#params),*) -> Self {
-                Self {
-                    struct_size: ::std::mem::size_of::<#name>(),
-                    #(#field_values),*
+    fn expand(&self) -> TokenStream2 {
+        let (impl_generics, self_type) = self.input.impl_header();
+
+        let mut params = Vec::new();
+        let mut field_values = Vec::new();
+
+        for field in &self.input.fields {
+            let ident = &field.ident;
+
+            if field.attrs.out {
+                field_values.push(quote! { #ident: ::core::default::Default::default() });
+                continue;
+            }
+
+            let ty = &field.ty;
+            params.push(quote! { #ident: #ty });
+            field_values.push(quote! { #ident });
+        }
+
+        let struct_size = self
+            .input
+            .struct_size
+            .then(|| quote! { struct_size: ::core::mem::size_of::<Self>(), });
+        let marker = self
+            .input
+            .marker
+            .map(|marker| quote! { #marker: ::core::marker::PhantomData, });
+
+        quote! {
+            impl #impl_generics #self_type {
+                #[allow(clippy::too_many_arguments)]
+                pub fn new(#(#params),*) -> Self {
+                    Self {
+                        #struct_size
+                        #marker
+                        #(#field_values),*
+                    }
                 }
             }
         }
     }
-    .into()
 }
