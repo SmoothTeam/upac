@@ -8,25 +8,13 @@ use std::io::{Error as IoError, ErrorKind as IoErrorKind};
 use std::mem::size_of;
 use std::str::Utf8Error;
 
-use up_macro_kit::{CEnum, CFree, CTryToRust, CValidate, RustToC};
+use up_macro_kit::{CEnum, CStruct};
 
 use zerocopy::SizeError;
 
 use crate::SUCCESS_STATUS;
 use crate::ffi::CSlice;
 use crate::state::{CommandState, Operation, REQUEST_STATE};
-
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CValidate)]
-pub struct CError {
-    pub struct_size: usize,
-
-    pub operation: u32,
-    pub state: u32,
-    pub kind: u32,
-    #[optional]
-    pub subject: CSlice,
-}
 
 impl Default for CError {
     fn default() -> Self {
@@ -40,11 +28,16 @@ impl Default for CError {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, CTryToRust, RustToC)]
+#[derive(Debug, Clone, PartialEq, Eq, CStruct)]
+#[abi(lib = 4, boot = 4, decode = 4, setup = 3, layout = 0x8fc6537f9d3ae1de)]
 pub struct Error {
+    #[c(u32)]
     pub operation: Operation,
     pub state: u32,
+    #[c(u32)]
     pub kind: ErrorKind,
+    #[c(CSlice)]
+    #[optional]
     pub subject: Option<String>,
 }
 

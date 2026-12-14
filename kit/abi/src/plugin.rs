@@ -5,7 +5,7 @@
 
 use std::mem::size_of;
 
-use up_macro_kit::{CEnum, CTryToRust, CValidate, RustToC};
+use up_macro_kit::{CEnum, CLayout, CStruct};
 
 use zerocopy::{FromBytes, Immutable, KnownLayout};
 
@@ -32,19 +32,15 @@ impl PluginKind {
     }
 }
 
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, CValidate, FromBytes, KnownLayout, Immutable)]
-pub struct CPluginAbi {
-    pub kind: u32,
-    pub abi_version: u32,
-    pub resource_kind: u8,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, RustToC, CTryToRust)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, CStruct)]
 #[no_struct_size]
+#[abi(boot = 4, decode = 4, layout = 0xa30ee1bb501e606b)]
+#[c_derive(Debug, PartialEq, Eq, FromBytes, KnownLayout, Immutable)]
 pub struct PluginAbi {
+    #[c(u32)]
     pub kind: PluginKind,
     pub abi_version: u32,
+    #[c(u8)]
     pub resource_kind: Option<BootResourceKind>,
 }
 
@@ -71,7 +67,8 @@ impl PluginAbi {
 }
 
 #[repr(C, align(4))]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, CLayout)]
+#[abi(boot = 4, decode = 4, layout = 0xef3fc9c37b9bd7bd)]
 pub struct PluginNote {
     pub name_size: u32,
     pub desc_size: u32,

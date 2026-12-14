@@ -7,8 +7,13 @@ use std::ffi::{CStr, c_void};
 use std::mem::size_of;
 use std::ptr::{copy_nonoverlapping, null, null_mut};
 use std::slice::{from_raw_parts, from_raw_parts_mut};
+use std::sync::atomic::AtomicU8;
+
+use up_macro_kit::CLayout;
 
 use crate::error::ErrorKind;
+use crate::request::{CreateFileFn, FinishFileFn};
+use crate::{DecodeFn, HookMessageFn};
 
 unsafe extern "C" {
     fn malloc(size: usize) -> *mut c_void;
@@ -37,22 +42,52 @@ pub trait COwned {
     unsafe fn into_owned(self) -> Self::Owned;
 }
 
+pub trait IntoC {
+    type C;
+
+    fn into_c(self) -> Self::C;
+}
+
+pub trait FromC<'data>: Sized {
+    type C;
+
+    fn from_c(value: &'data Self::C) -> Result<Self, ErrorKind>;
+
+    /// # Safety
+    /// `value` must already be validated, e.g. by the `validate()` of the struct that contains it.
+    unsafe fn from_c_unchecked(value: &'data Self::C) -> Result<Self, ErrorKind> {
+        Self::from_c(value)
+    }
+}
+
+pub trait CFreeable {
+    /// # Safety
+    /// The receiver must own the memory it points to and must not be freed more than once.
+    unsafe fn free(&self);
+}
+
 pub trait CValidatable {
     /// # Safety
     /// Same contract as the inherent `validate()` this forwards to — the receiver must be a
     /// freshly-received C-ABI struct that hasn't yet been trusted for reads.
     unsafe fn validate(&self) -> Result<(), ErrorKind>;
+
+    fn is_absent(&self) -> bool {
+        false
+    }
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, CLayout)]
+#[abi(lib = 4, boot = 4, decode = 4, setup = 3, layout = 0xbe7fa9111c56d7a4)]
 pub struct CSlice {
     pub ptr: *const u8,
     pub len: usize,
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, CLayout)]
+#[abi(lib = 4, decode = 4, layout = 0x3cac1a3984940882)]
 pub struct CVec<Element> {
     pub ptr: *mut Element,
     pub len: usize,
@@ -355,5 +390,193 @@ pub unsafe fn free_cvec_owning<Element>(array: &CVec<Element>, mut free_elem: im
             free_elem(element);
         }
         free(array.ptr as *mut c_void);
+    }
+}
+
+macro_rules! plain_c_types {
+    ($($ty:ty),* $(,)?) => {
+        $(
+            impl IntoC for $ty {
+                type C = $ty;
+
+                fn into_c(self) -> $ty {
+                    self
+                }
+            }
+
+            impl<'data> FromC<'data> for $ty {
+                type C = $ty;
+
+                fn from_c(value: &'data $ty) -> Result<$ty, ErrorKind> {
+                    Ok(*value)
+                }
+            }
+
+            impl CValidatable for $ty {
+                unsafe fn validate(&self) -> Result<(), ErrorKind> {
+                    Ok(())
+                }
+            }
+
+            impl CFreeable for $ty {
+                unsafe fn free(&self) {}
+            }
+        )*
+    };
+}
+
+plain_c_types!(
+    u8,
+    u16,
+    u32,
+    u64,
+    u128,
+    usize,
+    i8,
+    i16,
+    i32,
+    i64,
+    i128,
+    isize,
+    bool,
+    f32,
+    f64,
+    *mut c_void,
+    *const AtomicU8,
+    Option<HookMessageFn>,
+    DecodeFn,
+    CreateFileFn,
+    FinishFileFn,
+);
+
+impl<const LENGTH: usize> CValidatable for [u8; LENGTH] {
+    unsafe fn validate(&self) -> Result<(), ErrorKind> {
+        Ok(())
+    }
+}
+
+impl<const LENGTH: usize> CFreeable for [u8; LENGTH] {
+    unsafe fn free(&self) {}
+}
+
+impl CValidatable for CSlice {
+    unsafe fn validate(&self) -> Result<(), ErrorKind> {
+        unsafe { CSlice::validate(self) }
+    }
+
+    fn is_absent(&self) -> bool {
+        self.ptr.is_null()
+    }
+}
+
+impl CFreeable for CSlice {
+    unsafe fn free(&self) {
+        unsafe { free_cslice(self) }
+    }
+}
+
+impl<Element: CValidatable> CValidatable for CVec<Element> {
+    unsafe fn validate(&self) -> Result<(), ErrorKind> {
+        unsafe { CVec::validate(self)? };
+
+        for element in unsafe { self.as_slice() } {
+            unsafe { element.validate()? };
+        }
+
+        Ok(())
+    }
+}
+
+impl<Element: CFreeable> CFreeable for CVec<Element> {
+    unsafe fn free(&self) {
+        unsafe { free_cvec_owning(self, |element| element.free()) }
+    }
+}
+
+impl IntoC for String {
+    type C = CSlice;
+
+    fn into_c(self) -> CSlice {
+        CSlice::from_owned(self.into_bytes())
+    }
+}
+
+impl IntoC for &str {
+    type C = CSlice;
+
+    fn into_c(self) -> CSlice {
+        CSlice::from_owned(self.as_bytes().to_vec())
+    }
+}
+
+impl IntoC for Option<String> {
+    type C = CSlice;
+
+    fn into_c(self) -> CSlice {
+        CSlice::from(self)
+    }
+}
+
+impl IntoC for Option<&str> {
+    type C = CSlice;
+
+    fn into_c(self) -> CSlice {
+        CSlice::from(self)
+    }
+}
+
+impl<'data> FromC<'data> for &'data str {
+    type C = CSlice;
+
+    fn from_c(value: &'data CSlice) -> Result<Self, ErrorKind> {
+        value.try_into()
+    }
+}
+
+impl<'data> FromC<'data> for Option<&'data str> {
+    type C = CSlice;
+
+    fn from_c(value: &'data CSlice) -> Result<Self, ErrorKind> {
+        value.try_into()
+    }
+}
+
+impl<'data> FromC<'data> for String {
+    type C = CSlice;
+
+    fn from_c(value: &'data CSlice) -> Result<Self, ErrorKind> {
+        <&str>::try_from(value).map(str::to_owned)
+    }
+}
+
+impl<'data> FromC<'data> for Option<String> {
+    type C = CSlice;
+
+    fn from_c(value: &'data CSlice) -> Result<Self, ErrorKind> {
+        Option::<&str>::try_from(value).map(|value| value.map(str::to_owned))
+    }
+}
+
+impl<Element: IntoC> IntoC for Vec<Element> {
+    type C = CVec<Element::C>;
+
+    fn into_c(self) -> CVec<Element::C> {
+        CVec::from_owned(self.into_iter().map(IntoC::into_c).collect())
+    }
+}
+
+impl<'data, Element: FromC<'data>> FromC<'data> for Vec<Element> {
+    type C = CVec<Element::C>;
+
+    fn from_c(value: &'data CVec<Element::C>) -> Result<Self, ErrorKind> {
+        unsafe { value.validate()? };
+        unsafe { value.as_slice() }.iter().map(Element::from_c).collect()
+    }
+
+    unsafe fn from_c_unchecked(value: &'data CVec<Element::C>) -> Result<Self, ErrorKind> {
+        unsafe { value.as_slice() }
+            .iter()
+            .map(|element| unsafe { Element::from_c_unchecked(element) })
+            .collect()
     }
 }

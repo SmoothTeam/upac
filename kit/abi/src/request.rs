@@ -6,10 +6,10 @@
 use std::os::raw::c_void;
 use std::sync::atomic::AtomicU8;
 
-use up_macro_kit::{CFree, CNew, CTryToRust, CValidate, RustToC};
+use up_macro_kit::CStruct;
 
 use crate::error::ErrorKind;
-use crate::ffi::{COwned, CSlice, CVec};
+use crate::ffi::{CSlice, CVec};
 use crate::package::{CPackageChecksum, CPackageMeta, CStorageId, PackageChecksum, PackageMeta, StorageId};
 use crate::{
     CProgressEvent, CancelToken, DecodeFn, FsKind, HookMessageFn, InitramfsGenerator, PartitionKind, ProgressEvent,
@@ -32,21 +32,12 @@ pub trait Output<'data> {
     fn write_output(&mut self, value: Self::Value);
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CRequestBase {
-    pub struct_size: usize,
-
-    pub on_hook: Option<HookMessageFn>,
-    pub hook_ctx: *mut c_void,
-
-    pub cancel_token: *const AtomicU8,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, setup = 3, layout = 0x78c6d0dfb260e56c)]
 pub struct RequestBase<'data> {
     pub on_hook: Option<HookMessageFn>,
     pub hook_ctx: *mut c_void,
+    #[c(*const AtomicU8)]
     pub cancel_token: &'data CancelToken,
 }
 
@@ -62,73 +53,46 @@ impl RequestBase<'_> {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CPackageSource {
-    pub struct_size: usize,
-
-    #[non_empty]
-    pub path: CSlice,
-    pub decode: DecodeFn,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x9de7f9c7eed228a3)]
 pub struct PackageSource<'data> {
+    #[c(CSlice)]
+    #[non_empty]
     pub path: &'data str,
     pub decode: DecodeFn,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CInstallRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub subject: CSlice,
-    #[optional]
-    pub message: CSlice,
-
-    pub packages: CVec<CPackageSource>,
-
-    pub retention_depth: u32,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xda75f5ac399fc68f)]
 pub struct InstallRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub subject: &'data str,
+    #[c(CSlice)]
+    #[optional]
     pub message: Option<&'data str>,
 
+    #[c(CVec<CPackageSource<'data>>)]
     pub packages: Vec<PackageSource<'data>>,
 
     pub retention_depth: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CUpdateRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub subject: CSlice,
-    #[optional]
-    pub message: CSlice,
-
-    pub packages: CVec<CPackageSource>,
-
-    pub allow_downgrade: bool,
-
-    pub retention_depth: u32,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x0caea03f27545d15)]
 pub struct UpdateRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub subject: &'data str,
+    #[c(CSlice)]
+    #[optional]
     pub message: Option<&'data str>,
 
+    #[c(CVec<CPackageSource<'data>>)]
     pub packages: Vec<PackageSource<'data>>,
 
     pub allow_downgrade: bool,
@@ -136,400 +100,251 @@ pub struct UpdateRequest<'data> {
     pub retention_depth: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CUninstallRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub subject: CSlice,
-    #[optional]
-    pub message: CSlice,
-
-    pub packages: CVec<CStorageId>,
-
-    pub retention_depth: u32,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xe0e2e3e97dde7356)]
 pub struct UninstallRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub subject: &'data str,
+    #[c(CSlice)]
+    #[optional]
     pub message: Option<&'data str>,
 
+    #[c(CVec<CStorageId>)]
     pub packages: Vec<StorageId>,
 
     pub retention_depth: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CRollbackRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    #[non_empty]
-    pub digest: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x27dcd2a2f31652d4)]
 pub struct RollbackRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
+    #[c(CSlice)]
+    #[non_empty]
     pub digest: &'data str,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CFileTransfer {
-    pub struct_size: usize,
-
-    #[non_empty]
-    pub source: CSlice,
-    #[non_empty]
-    pub target: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x20224e7ba11365eb)]
 pub struct FileTransfer<'data> {
+    #[c(CSlice)]
+    #[non_empty]
     pub source: &'data str,
+    #[c(CSlice)]
+    #[non_empty]
     pub target: &'data str,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CAttachRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub subject: CSlice,
-    #[optional]
-    pub message: CSlice,
-
-    pub files: CVec<CFileTransfer>,
-
-    pub retention_depth: u32,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xd3dc942a20e1b85b)]
 pub struct AttachRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub subject: &'data str,
+    #[c(CSlice)]
+    #[optional]
     pub message: Option<&'data str>,
 
+    #[c(CVec<CFileTransfer<'data>>)]
     pub files: Vec<FileTransfer<'data>>,
 
     pub retention_depth: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CDetachRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub subject: CSlice,
-    #[optional]
-    pub message: CSlice,
-
-    pub files: CVec<CSlice>,
-
-    pub retention_depth: u32,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xb06a096b51033a44)]
 pub struct DetachRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub subject: &'data str,
+    #[c(CSlice)]
+    #[optional]
     pub message: Option<&'data str>,
 
+    #[c(CVec<CSlice>)]
     pub files: Vec<&'data str>,
 
     pub retention_depth: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CGcRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub retention_depth: u32,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xb43a4ce549d0ea6d)]
 pub struct GcRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
     pub retention_depth: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CPinRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    #[non_empty]
-    pub digest: CSlice,
-
-    pub pinned: bool,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xd4ba20b96636c045)]
 pub struct PinRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
+    #[c(CSlice)]
+    #[non_empty]
     pub digest: &'data str,
     pub pinned: bool,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CListPackagesRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    #[out]
-    pub metas: CVec<CPackageMeta>,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x78beb3db76277062)]
 pub struct ListPackagesRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CVec<CPackageMeta>)]
     #[out]
     pub metas: Vec<PackageMeta>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CListDeploysRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    #[out]
-    pub deploys: CVec<CDeployEntry>,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xffa961abfbfe6c98)]
 pub struct ListDeploysRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CVec<CDeployEntry>)]
     #[out]
     pub deploys: Vec<DeployEntry>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CListHistoryRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    #[optional]
-    pub digest: CSlice,
-
-    #[out]
-    pub transactions: CVec<CTransactionEntry>,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x80e1349ea0a15e5e)]
 pub struct ListHistoryRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
+    #[c(CSlice)]
+    #[optional]
     pub digest: Option<&'data str>,
 
+    #[c(CVec<CTransactionEntry>)]
     #[out]
     pub transactions: Vec<TransactionEntry>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CListConfigRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    #[optional]
-    pub digest: CSlice,
-
-    #[out]
-    pub snapshots: CVec<CConfigSnapshotEntry>,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0xa8212c2acf935cbe)]
 pub struct ListConfigRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
+    #[c(CSlice)]
+    #[optional]
     pub digest: Option<&'data str>,
 
+    #[c(CVec<CConfigSnapshotEntry>)]
     #[out]
     pub snapshots: Vec<ConfigSnapshotEntry>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CDiffRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    #[optional]
-    pub from_digest: CSlice,
-    #[optional]
-    pub to_digest: CSlice,
-
-    #[out]
-    pub packages: CVec<CDiffPackageEntry>,
-    #[out]
-    pub files: CVec<CDiffFileEntry>,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x3f53dc7de08d2d77)]
 pub struct DiffRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
+    #[c(CSlice)]
+    #[optional]
     pub from_digest: Option<&'data str>,
+    #[c(CSlice)]
+    #[optional]
     pub to_digest: Option<&'data str>,
 
+    #[c(CVec<CDiffPackageEntry>)]
     #[out]
     pub packages: Vec<DiffPackageEntry>,
+    #[c(CVec<CDiffFileEntry>)]
     #[out]
     pub files: Vec<DiffFileEntry>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSearchMetaRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub search: CSlice,
-    pub is_regex: bool,
-
-    #[out]
-    pub metas: CVec<CPackageMeta>,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x464b435845a6c5fb)]
 pub struct SearchMetaRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
+    #[c(CSlice)]
     pub search: &'data str,
     pub is_regex: bool,
 
+    #[c(CVec<CPackageMeta>)]
     #[out]
     pub metas: Vec<PackageMeta>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSearchFilesRequest {
-    pub struct_size: usize,
-    pub base: CRequestBase,
-
-    pub search: CSlice,
-    pub is_regex: bool,
-
-    #[out]
-    pub files: CVec<CSearchFileEntry>,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, layout = 0x9407e99815697df9)]
 pub struct SearchFilesRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
+    #[c(CSlice)]
     pub search: &'data str,
     pub is_regex: bool,
 
+    #[c(CVec<CSearchFileEntry>)]
     #[out]
     pub files: Vec<SearchFileEntry>,
 }
 
-#[repr(C)]
-#[derive(CFree, CNew, CValidate)]
-pub struct CDecodeRequest {
-    pub struct_size: usize,
-
-    pub package_path: CSlice,
-
-    pub checksum: CPackageChecksum,
-
-    pub create_file: CreateFileFn,
-    pub finish_file: FinishFileFn,
-    pub store_ctx: *mut c_void,
-
-    pub cancel_token: *const AtomicU8,
-
-    #[out]
-    pub meta: CPackageMeta,
-    #[out]
-    pub dumpfile: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(lib = 4, decode = 4, layout = 0x01e8760d797a30c7)]
 pub struct DecodeRequest<'data> {
+    #[c(CSlice)]
     pub package_path: &'data str,
+    #[c(CPackageChecksum)]
     pub checksum: PackageChecksum,
     pub create_file: CreateFileFn,
     pub finish_file: FinishFileFn,
     pub store_ctx: *mut c_void,
+    #[c(*const AtomicU8)]
     pub cancel_token: &'data CancelToken,
 
+    #[c(CPackageMeta)]
     #[out]
     pub meta: PackageMeta,
+    #[c(CSlice)]
     #[out]
     pub dumpfile: String,
 }
 
-#[repr(C)]
-#[derive(CFree, CNew, CValidate)]
-pub struct CBootPluginInstallRequest {
-    pub struct_size: usize,
-
-    pub esp_mount_point: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(boot = 4, layout = 0xa0725c410156b626)]
 pub struct BootPluginInstallRequest {
+    #[c(CSlice)]
     pub esp_mount_point: String,
 }
 
-#[repr(C)]
-#[derive(CFree, CNew, CValidate)]
-pub struct CBootPluginEntryRequest {
-    pub struct_size: usize,
-
-    pub esp_mount_point: CSlice,
-    pub entry_id: CSlice,
-    pub entry_path: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(boot = 4, layout = 0x562f94c91e6534c8)]
 pub struct BootPluginEntryRequest {
+    #[c(CSlice)]
     pub esp_mount_point: String,
 
+    #[c(CSlice)]
     pub entry_id: String,
+    #[c(CSlice)]
     pub entry_path: String,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSetupFormatRequest {
-    pub struct_size: usize,
-
-    pub base: CRequestBase,
-
-    pub device_path: CSlice,
-    #[optional]
-    pub label: CSlice,
-    pub fs_kind: u8,
-    pub require_esp: bool,
-    pub force_wipe: bool,
-    pub btrfs_node_size: u32,
-    pub btrfs_sector_size: u32,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(setup = 3, layout = 0x3c940e50fc091169)]
 pub struct SetupFormatRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub device_path: &'data str,
+    #[c(CSlice)]
+    #[optional]
     pub label: Option<&'data str>,
+    #[c(u8)]
     pub fs_kind: FsKind,
     pub require_esp: bool,
     pub force_wipe: bool,
@@ -537,165 +352,117 @@ pub struct SetupFormatRequest<'data> {
     pub btrfs_sector_size: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSetupPartitionTableRequest {
-    pub struct_size: usize,
-
-    pub base: CRequestBase,
-
-    pub device_path: CSlice,
-    pub force_wipe: bool,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(setup = 3, layout = 0xcfb773dc1b63a61c)]
 pub struct SetupPartitionTableRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub device_path: &'data str,
     pub force_wipe: bool,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSetupPartitionAddRequest {
-    pub struct_size: usize,
-
-    pub base: CRequestBase,
-
-    pub device_path: CSlice,
-    pub label: CSlice,
-    pub size_mib: u64,
-    pub kind: u8,
-
-    #[out]
-    pub partition_label: CSlice,
-    #[out]
-    pub partition_device_path: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(setup = 3, layout = 0xac2f3d67bad87be2)]
 pub struct SetupPartitionAddRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
     pub device_path: &'data str,
+    #[c(CSlice)]
     pub label: &'data str,
     pub size_mib: u64,
+    #[c(u8)]
     pub kind: PartitionKind,
 
+    #[c(CSlice)]
     #[out]
     pub partition_label: String,
+    #[c(CSlice)]
     #[out]
     pub partition_device_path: String,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSetupBootstrapImportRequest {
-    pub struct_size: usize,
-
-    pub base: CRequestBase,
-
-    #[optional]
-    pub disk: CSlice,
-    #[optional]
-    pub deploy_device: CSlice,
-
-    #[optional]
-    pub mount_point: CSlice,
-    #[optional]
-    pub tmp_path: CSlice,
-    pub source: CSlice,
-
-    #[out]
-    pub image_digest: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(setup = 3, layout = 0x2d24cd58379ce5d9)]
 pub struct SetupBootstrapImportRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
+    #[optional]
     pub disk: Option<&'data str>,
+    #[c(CSlice)]
+    #[optional]
     pub deploy_device: Option<&'data str>,
 
+    #[c(CSlice)]
+    #[optional]
     pub mount_point: Option<&'data str>,
+    #[c(CSlice)]
+    #[optional]
     pub tmp_path: Option<&'data str>,
+    #[c(CSlice)]
     pub source: &'data str,
 
+    #[c(CSlice)]
     #[out]
     pub image_digest: String,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSetupBootstrapKernelRequest {
-    pub struct_size: usize,
-
-    pub base: CRequestBase,
-
-    #[optional]
-    pub disk: CSlice,
-    #[optional]
-    pub deploy_device: CSlice,
-
-    #[optional]
-    pub mount_point: CSlice,
-    #[optional]
-    pub tmp_path: CSlice,
-    pub digest: CSlice,
-    pub initramfs_generator: u8,
-
-    #[out]
-    pub image_digest: CSlice,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(setup = 3, layout = 0xeca1011f61bc4513)]
 pub struct SetupBootstrapKernelRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
+    #[optional]
     pub disk: Option<&'data str>,
+    #[c(CSlice)]
+    #[optional]
     pub deploy_device: Option<&'data str>,
 
+    #[c(CSlice)]
+    #[optional]
     pub mount_point: Option<&'data str>,
+    #[c(CSlice)]
+    #[optional]
     pub tmp_path: Option<&'data str>,
+    #[c(CSlice)]
     pub digest: &'data str,
+    #[c(u8)]
     pub initramfs_generator: InitramfsGenerator,
 
+    #[c(CSlice)]
     #[out]
     pub image_digest: String,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CSetupBootstrapDeployRequest {
-    pub struct_size: usize,
-
-    pub base: CRequestBase,
-
-    #[optional]
-    pub disk: CSlice,
-    #[optional]
-    pub esp_device: CSlice,
-    #[optional]
-    pub deploy_device: CSlice,
-
-    #[optional]
-    pub mount_point: CSlice,
-    pub digest: CSlice,
-    pub boot_plugin: CSlice,
-    pub pinned: bool,
-}
-
-#[derive(Debug, Clone, RustToC, CTryToRust)]
+#[derive(Debug, Clone, CStruct)]
+#[abi(setup = 3, layout = 0xb8cb4e5788e8329f)]
 pub struct SetupBootstrapDeployRequest<'data> {
+    #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
+    #[c(CSlice)]
+    #[optional]
     pub disk: Option<&'data str>,
+    #[c(CSlice)]
+    #[optional]
     pub esp_device: Option<&'data str>,
+    #[c(CSlice)]
+    #[optional]
     pub deploy_device: Option<&'data str>,
 
+    #[c(CSlice)]
+    #[optional]
     pub mount_point: Option<&'data str>,
+    #[c(CSlice)]
     pub digest: &'data str,
+    #[c(CSlice)]
     pub boot_plugin: &'data str,
     pub pinned: bool,
 }

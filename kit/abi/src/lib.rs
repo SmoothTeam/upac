@@ -3,13 +3,15 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
+extern crate self as up_abi_kit;
+
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU8, Ordering as AtomicOrdering};
 
-use up_macro_kit::{CEnum, CFree, RustToC};
+use up_macro_kit::{CEnum, CStruct};
 
 use self::error::{CError, ErrorKind};
-use self::ffi::CSlice;
+use self::ffi::{CSlice, FromC, IntoC};
 use self::request::{CBootPluginEntryRequest, CBootPluginInstallRequest, CDecodeRequest};
 
 pub mod entry;
@@ -111,19 +113,28 @@ impl CancelToken {
     }
 }
 
-#[repr(C)]
-#[derive(CFree)]
-pub struct CProgressEvent {
-    pub struct_size: usize,
-    pub stage: u32,
-    pub subject: CSlice,
-    pub current: u64,
-    pub total: u64,
+impl IntoC for &CancelToken {
+    type C = *const AtomicU8;
+
+    fn into_c(self) -> *const AtomicU8 {
+        self.as_ptr()
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, RustToC)]
+impl<'data> FromC<'data> for &'data CancelToken {
+    type C = *const AtomicU8;
+
+    fn from_c(value: &'data *const AtomicU8) -> Result<Self, ErrorKind> {
+        unsafe { CancelToken::from_ptr(*value) }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, CStruct)]
+#[abi(lib = 4, setup = 3, layout = 0x6d484d2959bd77cd)]
 pub struct ProgressEvent<'event> {
     pub stage: u32,
+    #[c(CSlice)]
+    #[optional]
     pub subject: Option<&'event str>,
     pub current: u64,
     pub total: u64,

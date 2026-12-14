@@ -9,10 +9,10 @@ use std::mem::size_of;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-use up_macro_kit::{CEnum, CFree, CNew, CTryToRust, CValidate, RustToC};
+use up_macro_kit::{CEnum, CFree, CLayout, CNew, CStruct, CValidate};
 
 use crate::error::ErrorKind;
-use crate::ffi::{COwned, CSlice, CVec};
+use crate::ffi::{COwned, CSlice, CVec, FromC, IntoC};
 
 pub const CONSTRAINT_LESS: u8 = 0b001;
 pub const CONSTRAINT_EQUAL: u8 = 0b010;
@@ -104,16 +104,6 @@ impl TriggerPosition {
     ];
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CVersion {
-    pub struct_size: usize,
-
-    pub epoch: u32,
-    #[non_empty]
-    pub raw: CSlice,
-}
-
 impl Default for CVersion {
     fn default() -> Self {
         CVersion {
@@ -124,10 +114,13 @@ impl Default for CVersion {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, CTryToRust, RustToC)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, CStruct)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[abi(lib = 4, decode = 4, layout = 0x26bcfdb015388009)]
 pub struct Version {
     pub epoch: u32,
+    #[c(CSlice)]
+    #[non_empty]
     pub raw: String,
 }
 
@@ -228,15 +221,32 @@ impl TryFrom<&CPackageChecksum> for PackageChecksum {
     }
 }
 
+impl IntoC for PackageChecksum {
+    type C = CPackageChecksum;
+
+    fn into_c(self) -> CPackageChecksum {
+        CPackageChecksum::from(self)
+    }
+}
+
+impl<'data> FromC<'data> for PackageChecksum {
+    type C = CPackageChecksum;
+
+    fn from_c(value: &'data CPackageChecksum) -> Result<Self, ErrorKind> {
+        PackageChecksum::try_from(value)
+    }
+}
+
 #[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
+#[derive(Clone, Copy, CFree, CLayout, CNew, CValidate)]
+#[abi(lib = 4, decode = 4, layout = 0x6c425aa5886be937)]
 pub struct CPackageDependency {
     pub struct_size: usize,
 
     pub name: CSlice,
     #[bitflags(CONSTRAINT_ANY)]
     pub constraint: u8,
-    #[skip_if(constraint == CONSTRAINT_ANY)]
+    #[optional]
     pub version: CVersion,
 }
 
@@ -253,7 +263,7 @@ impl From<PackageDependency> for CPackageDependency {
             VersionRequirement::Any => (
                 CONSTRAINT_ANY,
                 CVersion {
-                    struct_size: size_of::<CVersion>(),
+                    struct_size: 0,
                     epoch: 0,
                     raw: CSlice::from_slice(None),
                 },
@@ -291,47 +301,31 @@ impl TryFrom<&CPackageDependency> for PackageDependency {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CPackageTrigger {
-    pub struct_size: usize,
+impl IntoC for PackageDependency {
+    type C = CPackageDependency;
 
-    pub position: u8,
-    #[non_empty]
-    pub name: CSlice,
+    fn into_c(self) -> CPackageDependency {
+        CPackageDependency::from(self)
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, CTryToRust, RustToC)]
+impl<'data> FromC<'data> for PackageDependency {
+    type C = CPackageDependency;
+
+    fn from_c(value: &'data CPackageDependency) -> Result<Self, ErrorKind> {
+        PackageDependency::try_from(value)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, CStruct)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[abi(lib = 4, decode = 4, layout = 0xa6d55c36a39c9917)]
 pub struct PackageTrigger {
+    #[c(u8)]
     pub position: TriggerPosition,
+    #[c(CSlice)]
+    #[non_empty]
     pub name: String,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CPackageMeta {
-    pub struct_size: usize,
-    pub name: CSlice,
-    pub version: CVersion,
-    pub arch: CSlice,
-
-    #[optional]
-    pub arch_sub: CSlice,
-    pub format: CSlice,
-    #[optional]
-    pub maintainer: CSlice,
-    #[optional]
-    pub description: CSlice,
-    #[optional]
-    pub license: CSlice,
-    #[optional]
-    pub url: CSlice,
-    pub checksum: CPackageChecksum,
-    pub installed_size: u64,
-
-    pub dependencies: CVec<CPackageDependency>,
-    pub triggers: CVec<CPackageTrigger>,
 }
 
 impl Default for CPackageMeta {
@@ -355,43 +349,56 @@ impl Default for CPackageMeta {
     }
 }
 
-#[derive(Debug, Clone, Default, CTryToRust, RustToC)]
+#[derive(Debug, Clone, Default, CStruct)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[abi(lib = 4, decode = 4, layout = 0x627e0d35efdeeb4b)]
 pub struct PackageMeta {
+    #[c(CSlice)]
     pub name: String,
+    #[c(CVersion)]
     pub version: Version,
+    #[c(CSlice)]
     pub arch: String,
+    #[c(CSlice)]
+    #[optional]
     pub arch_sub: Option<String>,
+    #[c(CSlice)]
     #[cfg_attr(feature = "serde", serde(default))]
     pub format: String,
+    #[c(CSlice)]
     #[cfg_attr(feature = "serde", serde(default))]
+    #[optional]
     pub maintainer: Option<String>,
+    #[c(CSlice)]
     #[cfg_attr(feature = "serde", serde(default))]
+    #[optional]
     pub description: Option<String>,
+    #[c(CSlice)]
+    #[optional]
     pub license: Option<String>,
+    #[c(CSlice)]
+    #[optional]
     pub url: Option<String>,
+    #[c(CPackageChecksum)]
     pub checksum: PackageChecksum,
     pub installed_size: u64,
+    #[c(CVec<CPackageDependency>)]
     #[cfg_attr(feature = "serde", serde(default))]
     pub dependencies: Vec<PackageDependency>,
+    #[c(CVec<CPackageTrigger>)]
     #[cfg_attr(feature = "serde", serde(skip))]
     pub triggers: Vec<PackageTrigger>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, CFree, CNew, CValidate)]
-pub struct CStorageId {
-    pub struct_size: usize,
-    pub name: CSlice,
-    pub arch: CSlice,
-    #[optional]
-    pub arch_sub: CSlice,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, CTryToRust, RustToC)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, CStruct)]
+#[abi(lib = 4, layout = 0xdef6838e0635cc45)]
 pub struct StorageId {
+    #[c(CSlice)]
     pub name: String,
+    #[c(CSlice)]
     pub arch: String,
+    #[c(CSlice)]
+    #[optional]
     pub arch_sub: Option<String>,
 }
 
