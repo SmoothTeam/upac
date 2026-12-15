@@ -27,19 +27,19 @@ impl<'input> Macro<'input> for FromStageIndex<'input> {
     fn expand(&self) -> TokenStream2 {
         let name = &self.input.name;
 
-        let arms = self.input.variants.iter().enumerate().map(|(index, variant)| {
+        let arms = self.input.variants.iter().map(|variant| {
             let variant_ident = &variant.ident;
             quote! {
-                #index => Self::#variant_ident,
+                index if index == Self::#variant_ident as u32 => ::core::option::Option::Some(Self::#variant_ident),
             }
         });
 
         quote! {
             impl #name {
-                pub fn from_stage_index(index: usize) -> Self {
+                pub fn from_stage_index(index: u32) -> ::core::option::Option<Self> {
                     match index {
                         #(#arms)*
-                        _ => unreachable!(),
+                        _ => ::core::option::Option::None,
                     }
                 }
             }
