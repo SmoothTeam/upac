@@ -130,7 +130,7 @@ impl<'data> FromC<'data> for &'data CancelToken {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, CStruct)]
-#[abi(lib = 4, setup = 3, layout = 0x6d484d2959bd77cd)]
+#[abi(lib = 4, setup = 3, size = 48, layout = 0x6d484d2959bd77cd)]
 pub struct ProgressEvent<'event> {
     pub stage: u32,
     #[c(CSlice)]

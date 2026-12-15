@@ -16,6 +16,8 @@ pub(crate) struct CLayout<'input> {
     name: &'input Ident,
     generations: Vec<Generation>,
     layout: Option<LitInt>,
+    size: Option<LitInt>,
+    sized_type: Option<TokenStream2>,
 }
 
 struct Generation {
@@ -47,8 +49,16 @@ impl<'input> Macro<'input> for CLayout<'input> {
             name: &input.ident,
             generations: Vec::new(),
             layout: None,
+            size: None,
+            sized_type: Self::sized_type(input),
         };
         errors.push(parsed.attribute(attr));
+
+        if parsed.sized_type.is_none()
+            && let Some(size) = &parsed.size
+        {
+            errors.add(Error::new_spanned(size, "`size` cannot be checked on a type with type parameters"));
+        }
 
         if let Some(fingerprint) = fingerprint {
             errors.push(parsed.check_layout(attr, fingerprint));
@@ -62,16 +72,31 @@ impl<'input> Macro<'input> for CLayout<'input> {
     fn expand(&self) -> TokenStream2 {
         let name = &self.name;
 
-        self.generations
-            .iter()
-            .map(|Generation { abi, value }| {
-                let constant = format_ident!("{}_ABI_VERSION", abi.to_string().to_uppercase(), span = abi.span());
-                let message = format!("`{name}`: {abi} generation {value} is newer than {constant}");
-                quote_spanned! { abi.span() =>
-                    const _: () = ::core::assert!(#value <= ::up_abi_kit::#constant, #message);
-                }
-            })
-            .collect()
+        let generation_checks = self.generations.iter().map(|Generation { abi, value }| {
+            let constant = format_ident!("{}_ABI_VERSION", abi.to_string().to_uppercase(), span = abi.span());
+            let message = format!("`{name}`: {abi} generation {value} is newer than {constant}");
+            quote_spanned! { abi.span() =>
+                const _: () = ::core::assert!(#value <= ::up_abi_kit::#constant, #message);
+            }
+        });
+
+        let size_check = self.sized_type.as_ref().map(|sized_type| {
+            let (expected, span) = match &self.size {
+                Some(size) => (size.to_token_stream(), size.span()),
+                None => (quote::quote! { 0 }, name.span()),
+            };
+            quote_spanned! { span =>
+                const _: () = {
+                    struct StructSize<const BYTES: usize>;
+                    let _: StructSize<#expected> = StructSize::<{ ::core::mem::size_of::<#sized_type>() }>;
+                };
+            }
+        });
+
+        quote::quote! {
+            #(#generation_checks)*
+            #size_check
+        }
     }
 }
 
@@ -87,6 +112,9 @@ impl CLayout<'_> {
 
             if key == "layout" {
                 self.layout = Some(value);
+            } else if key == "size" {
+                errors.push(value.base10_parse::<usize>());
+                self.size = Some(value);
             } else if self.generations.iter().any(|generation| generation.abi == key) {
                 errors.add(Error::new(key.span(), format!("`{key}` is listed twice")));
             } else {
@@ -124,6 +152,17 @@ impl CLayout<'_> {
                 self.name
             ),
         ))
+    }
+
+    fn sized_type(input: &DeriveInput) -> Option<TokenStream2> {
+        if input.generics.type_params().next().is_some() || input.generics.const_params().next().is_some() {
+            return None;
+        }
+
+        let name = &input.ident;
+        let lifetimes = input.generics.lifetimes().map(|_| quote::quote! { 'static });
+
+        Some(quote::quote! { #name<#(#lifetimes),*> })
     }
 
     fn c_type(ty: &Type) -> Type {

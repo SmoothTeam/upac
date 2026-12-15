@@ -33,7 +33,7 @@ pub trait Output<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, setup = 3, layout = 0x78c6d0dfb260e56c)]
+#[abi(lib = 4, setup = 3, size = 32, layout = 0x78c6d0dfb260e56c)]
 pub struct RequestBase<'data> {
     pub on_hook: Option<HookMessageFn>,
     pub hook_ctx: *mut c_void,
@@ -54,7 +54,7 @@ impl RequestBase<'_> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xa7c24f14bdb65e16)]
+#[abi(lib = 4, size = 32, layout = 0xa7c24f14bdb65e16)]
 pub struct PackageSource<'data> {
     #[c(CSlice)]
     #[non_empty]
@@ -64,7 +64,7 @@ pub struct PackageSource<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xda75f5ac399fc68f)]
+#[abi(lib = 4, size = 96, layout = 0xda75f5ac399fc68f)]
 pub struct InstallRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -82,7 +82,7 @@ pub struct InstallRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xac5582af88db4af0)]
+#[abi(lib = 4, size = 96, layout = 0xac5582af88db4af0)]
 pub struct UpdateRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -103,7 +103,7 @@ pub struct UpdateRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xe0e2e3e97dde7356)]
+#[abi(lib = 4, size = 96, layout = 0xe0e2e3e97dde7356)]
 pub struct UninstallRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -121,7 +121,7 @@ pub struct UninstallRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x27dcd2a2f31652d4)]
+#[abi(lib = 4, size = 56, layout = 0x27dcd2a2f31652d4)]
 pub struct RollbackRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -131,7 +131,7 @@ pub struct RollbackRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x20224e7ba11365eb)]
+#[abi(lib = 4, size = 40, layout = 0x20224e7ba11365eb)]
 pub struct FileTransfer<'data> {
     #[c(CSlice)]
     #[non_empty]
@@ -142,7 +142,7 @@ pub struct FileTransfer<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xd3dc942a20e1b85b)]
+#[abi(lib = 4, size = 96, layout = 0xd3dc942a20e1b85b)]
 pub struct AttachRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -160,7 +160,7 @@ pub struct AttachRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xb06a096b51033a44)]
+#[abi(lib = 4, size = 96, layout = 0xb06a096b51033a44)]
 pub struct DetachRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -178,7 +178,7 @@ pub struct DetachRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xb43a4ce549d0ea6d)]
+#[abi(lib = 4, size = 48, layout = 0xb43a4ce549d0ea6d)]
 pub struct GcRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -187,7 +187,7 @@ pub struct GcRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x74d555056b19d352)]
+#[abi(lib = 4, size = 64, layout = 0x74d555056b19d352)]
 pub struct PinRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -199,7 +199,7 @@ pub struct PinRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x78beb3db76277062)]
+#[abi(lib = 4, size = 56, layout = 0x78beb3db76277062)]
 pub struct ListPackagesRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -210,7 +210,7 @@ pub struct ListPackagesRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xffa961abfbfe6c98)]
+#[abi(lib = 4, size = 56, layout = 0xffa961abfbfe6c98)]
 pub struct ListDeploysRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -221,7 +221,7 @@ pub struct ListDeploysRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x80e1349ea0a15e5e)]
+#[abi(lib = 4, size = 72, layout = 0x80e1349ea0a15e5e)]
 pub struct ListHistoryRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -235,7 +235,7 @@ pub struct ListHistoryRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xa8212c2acf935cbe)]
+#[abi(lib = 4, size = 72, layout = 0xa8212c2acf935cbe)]
 pub struct ListConfigRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -249,7 +249,7 @@ pub struct ListConfigRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x3f53dc7de08d2d77)]
+#[abi(lib = 4, size = 104, layout = 0x3f53dc7de08d2d77)]
 pub struct DiffRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -269,7 +269,7 @@ pub struct DiffRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x8e977036e2dcf5a2)]
+#[abi(lib = 4, size = 80, layout = 0x8e977036e2dcf5a2)]
 pub struct SearchMetaRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -284,7 +284,7 @@ pub struct SearchMetaRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x96080d988b381980)]
+#[abi(lib = 4, size = 80, layout = 0x96080d988b381980)]
 pub struct SearchFilesRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -299,7 +299,7 @@ pub struct SearchFilesRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, decode = 4, layout = 0x0e23c4cd90ac0043)]
+#[abi(lib = 4, decode = 4, size = 344, layout = 0x0e23c4cd90ac0043)]
 pub struct DecodeRequest<'data> {
     #[c(CSlice)]
     pub package_path: &'data str,
@@ -322,14 +322,14 @@ pub struct DecodeRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(boot = 4, layout = 0xa0725c410156b626)]
+#[abi(boot = 4, size = 24, layout = 0xa0725c410156b626)]
 pub struct BootPluginInstallRequest {
     #[c(CSlice)]
     pub esp_mount_point: String,
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(boot = 4, layout = 0x562f94c91e6534c8)]
+#[abi(boot = 4, size = 56, layout = 0x562f94c91e6534c8)]
 pub struct BootPluginEntryRequest {
     #[c(CSlice)]
     pub esp_mount_point: String,
@@ -341,7 +341,7 @@ pub struct BootPluginEntryRequest {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0xc1731d3144b5a443)]
+#[abi(setup = 3, size = 88, layout = 0xc1731d3144b5a443)]
 pub struct SetupFormatRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -362,7 +362,7 @@ pub struct SetupFormatRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0xda380a508cd53a29)]
+#[abi(setup = 3, size = 64, layout = 0xda380a508cd53a29)]
 pub struct SetupPartitionTableRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -374,7 +374,7 @@ pub struct SetupPartitionTableRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0xac2f3d67bad87be2)]
+#[abi(setup = 3, size = 120, layout = 0xac2f3d67bad87be2)]
 pub struct SetupPartitionAddRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -396,7 +396,7 @@ pub struct SetupPartitionAddRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0x2d24cd58379ce5d9)]
+#[abi(setup = 3, size = 136, layout = 0x2d24cd58379ce5d9)]
 pub struct SetupBootstrapImportRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -423,7 +423,7 @@ pub struct SetupBootstrapImportRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0xeca1011f61bc4513)]
+#[abi(setup = 3, size = 144, layout = 0xeca1011f61bc4513)]
 pub struct SetupBootstrapKernelRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -452,7 +452,7 @@ pub struct SetupBootstrapKernelRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0x304c04054e921804)]
+#[abi(setup = 3, size = 144, layout = 0x304c04054e921804)]
 pub struct SetupBootstrapDeployRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,

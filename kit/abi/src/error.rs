@@ -29,7 +29,7 @@ impl Default for CError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, CStruct)]
-#[abi(lib = 4, boot = 4, decode = 4, setup = 3, layout = 0x8fc6537f9d3ae1de)]
+#[abi(lib = 4, boot = 4, decode = 4, setup = 3, size = 40, layout = 0x8fc6537f9d3ae1de)]
 pub struct Error {
     #[c(u32)]
     pub operation: Operation,

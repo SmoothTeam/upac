@@ -71,7 +71,7 @@ pub trait CValidatable {
 
 #[repr(C)]
 #[derive(CLayout)]
-#[abi(lib = 4, boot = 4, decode = 4, setup = 3, layout = 0xbe7fa9111c56d7a4)]
+#[abi(lib = 4, boot = 4, decode = 4, setup = 3, size = 16, layout = 0xbe7fa9111c56d7a4)]
 pub struct CSlice {
     pub ptr: *const u8,
     pub len: usize,
@@ -87,7 +87,7 @@ pub struct CVec<Element> {
 
 #[repr(C)]
 #[derive(Clone, Copy, CLayout)]
-#[abi(lib = 4, boot = 4, decode = 4, setup = 3, layout = 0xbe7fa9111c56d7a4)]
+#[abi(lib = 4, boot = 4, decode = 4, setup = 3, size = 16, layout = 0xbe7fa9111c56d7a4)]
 pub struct CSliceRef<'data> {
     ptr: *const u8,
     len: usize,

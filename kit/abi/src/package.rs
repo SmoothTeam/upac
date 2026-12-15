@@ -169,7 +169,7 @@ impl Default for CVersion {
 
 #[derive(Debug, Clone, Default, CStruct)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[abi(lib = 4, decode = 4, layout = 0x26bcfdb015388009)]
+#[abi(lib = 4, decode = 4, size = 32, layout = 0x26bcfdb015388009)]
 pub struct Version {
     pub epoch: u32,
     #[c(CSlice)]
@@ -272,7 +272,7 @@ impl<'data> FromC<'data> for PackageChecksum {
 
 #[repr(C)]
 #[derive(CFree, CLayout, CNew, CValidate)]
-#[abi(lib = 4, decode = 4, layout = 0x6c425aa5886be937)]
+#[abi(lib = 4, decode = 4, size = 64, layout = 0x6c425aa5886be937)]
 pub struct CPackageDependency {
     pub struct_size: usize,
 
@@ -352,7 +352,7 @@ impl<'data> FromC<'data> for PackageDependency {
 
 #[derive(Debug, Clone, PartialEq, Eq, CStruct)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[abi(lib = 4, decode = 4, layout = 0xa6d55c36a39c9917)]
+#[abi(lib = 4, decode = 4, size = 32, layout = 0xa6d55c36a39c9917)]
 pub struct PackageTrigger {
     #[c(u8)]
     pub position: TriggerPosition,
@@ -384,7 +384,7 @@ impl Default for CPackageMeta {
 
 #[derive(Debug, Clone, Default, CStruct)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[abi(lib = 4, decode = 4, layout = 0x627e0d35efdeeb4b)]
+#[abi(lib = 4, decode = 4, size = 240, layout = 0x627e0d35efdeeb4b)]
 pub struct PackageMeta {
     #[c(CSlice)]
     pub name: String,
@@ -424,7 +424,7 @@ pub struct PackageMeta {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, CStruct)]
-#[abi(lib = 4, layout = 0xdef6838e0635cc45)]
+#[abi(lib = 4, size = 56, layout = 0xdef6838e0635cc45)]
 pub struct StorageId {
     #[c(CSlice)]
     pub name: String,

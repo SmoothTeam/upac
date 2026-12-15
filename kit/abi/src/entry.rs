@@ -11,7 +11,7 @@ use crate::state::Operation;
 use crate::{FileDiffKind, PackageDiffKind};
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x60339f0371d1913e)]
+#[abi(lib = 4, size = 32, layout = 0x60339f0371d1913e)]
 pub struct DiffFileEntry {
     #[c(CSlice)]
     pub path: String,
@@ -20,7 +20,7 @@ pub struct DiffFileEntry {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x231d3feeaae78511)]
+#[abi(lib = 4, size = 80, layout = 0x231d3feeaae78511)]
 pub struct DiffPackageEntry {
     #[c(CSlice)]
     pub name: String,
@@ -34,7 +34,7 @@ pub struct DiffPackageEntry {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xf8dbfff5417fb188)]
+#[abi(lib = 4, size = 48, layout = 0xf8dbfff5417fb188)]
 pub struct SearchFileEntry {
     #[c(CSlice)]
     pub path: String,
@@ -45,7 +45,7 @@ pub struct SearchFileEntry {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x928d8cc6836252e4)]
+#[abi(lib = 4, size = 32, layout = 0x928d8cc6836252e4)]
 pub struct DeployEntry {
     #[c(CSlice)]
     pub digest: String,
@@ -56,7 +56,7 @@ pub struct DeployEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, CStruct)]
-#[abi(lib = 4, layout = 0xc9377b3db81afca3)]
+#[abi(lib = 4, size = 80, layout = 0xc9377b3db81afca3)]
 pub struct TransactionEntry {
     pub timestamp: u128,
     #[c(u32)]
@@ -69,7 +69,7 @@ pub struct TransactionEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, CStruct)]
-#[abi(lib = 4, layout = 0x62e70caa3f1511d9)]
+#[abi(lib = 4, size = 64, layout = 0x62e70caa3f1511d9)]
 pub struct ConfigSnapshotEntry {
     pub timestamp: u128,
     #[c(CSlice)]
