@@ -9,7 +9,7 @@ use std::sync::atomic::AtomicU8;
 use up_macro_kit::CStruct;
 
 use crate::error::ErrorKind;
-use crate::ffi::{CSlice, CVec};
+use crate::ffi::{CBool, CSlice, CVec};
 use crate::package::{CPackageChecksum, CPackageMeta, CStorageId, PackageChecksum, PackageMeta, StorageId};
 use crate::{
     CProgressEvent, CancelToken, DecodeFn, FsKind, HookMessageFn, InitramfsGenerator, PartitionKind, ProgressEvent,
@@ -54,11 +54,12 @@ impl RequestBase<'_> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x9de7f9c7eed228a3)]
+#[abi(lib = 4, layout = 0xa7c24f14bdb65e16)]
 pub struct PackageSource<'data> {
     #[c(CSlice)]
     #[non_empty]
     pub path: &'data str,
+    #[c(Option<DecodeFn>)]
     pub decode: DecodeFn,
 }
 
@@ -81,7 +82,7 @@ pub struct InstallRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x0caea03f27545d15)]
+#[abi(lib = 4, layout = 0xac5582af88db4af0)]
 pub struct UpdateRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -95,6 +96,7 @@ pub struct UpdateRequest<'data> {
     #[c(CVec<CPackageSource<'data>>)]
     pub packages: Vec<PackageSource<'data>>,
 
+    #[c(CBool)]
     pub allow_downgrade: bool,
 
     pub retention_depth: u32,
@@ -185,13 +187,14 @@ pub struct GcRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xd4ba20b96636c045)]
+#[abi(lib = 4, layout = 0x74d555056b19d352)]
 pub struct PinRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
     #[c(CSlice)]
     #[non_empty]
     pub digest: &'data str,
+    #[c(CBool)]
     pub pinned: bool,
 }
 
@@ -266,12 +269,13 @@ pub struct DiffRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x464b435845a6c5fb)]
+#[abi(lib = 4, layout = 0x8e977036e2dcf5a2)]
 pub struct SearchMetaRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
     #[c(CSlice)]
     pub search: &'data str,
+    #[c(CBool)]
     pub is_regex: bool,
 
     #[c(CVec<CPackageMeta>)]
@@ -280,12 +284,13 @@ pub struct SearchMetaRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0x9407e99815697df9)]
+#[abi(lib = 4, layout = 0x96080d988b381980)]
 pub struct SearchFilesRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
     #[c(CSlice)]
     pub search: &'data str,
+    #[c(CBool)]
     pub is_regex: bool,
 
     #[c(CVec<CSearchFileEntry>)]
@@ -294,13 +299,15 @@ pub struct SearchFilesRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, decode = 4, layout = 0x01e8760d797a30c7)]
+#[abi(lib = 4, decode = 4, layout = 0x0e23c4cd90ac0043)]
 pub struct DecodeRequest<'data> {
     #[c(CSlice)]
     pub package_path: &'data str,
     #[c(CPackageChecksum)]
     pub checksum: PackageChecksum,
+    #[c(Option<CreateFileFn>)]
     pub create_file: CreateFileFn,
+    #[c(Option<FinishFileFn>)]
     pub finish_file: FinishFileFn,
     pub store_ctx: *mut c_void,
     #[c(*const AtomicU8)]
@@ -334,7 +341,7 @@ pub struct BootPluginEntryRequest {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0x3c940e50fc091169)]
+#[abi(setup = 3, layout = 0xc1731d3144b5a443)]
 pub struct SetupFormatRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -346,20 +353,23 @@ pub struct SetupFormatRequest<'data> {
     pub label: Option<&'data str>,
     #[c(u8)]
     pub fs_kind: FsKind,
+    #[c(CBool)]
     pub require_esp: bool,
+    #[c(CBool)]
     pub force_wipe: bool,
     pub btrfs_node_size: u32,
     pub btrfs_sector_size: u32,
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0xcfb773dc1b63a61c)]
+#[abi(setup = 3, layout = 0xda380a508cd53a29)]
 pub struct SetupPartitionTableRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
 
     #[c(CSlice)]
     pub device_path: &'data str,
+    #[c(CBool)]
     pub force_wipe: bool,
 }
 
@@ -442,7 +452,7 @@ pub struct SetupBootstrapKernelRequest<'data> {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(setup = 3, layout = 0xb8cb4e5788e8329f)]
+#[abi(setup = 3, layout = 0x304c04054e921804)]
 pub struct SetupBootstrapDeployRequest<'data> {
     #[c(CRequestBase<'data>)]
     pub base: RequestBase<'data>,
@@ -464,5 +474,6 @@ pub struct SetupBootstrapDeployRequest<'data> {
     pub digest: &'data str,
     #[c(CSlice)]
     pub boot_plugin: &'data str,
+    #[c(CBool)]
     pub pinned: bool,
 }

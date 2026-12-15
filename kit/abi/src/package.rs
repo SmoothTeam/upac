@@ -21,10 +21,63 @@ pub const CONSTRAINT_ANY: u8 = CONSTRAINT_LESS | CONSTRAINT_EQUAL | CONSTRAINT_G
 
 pub type CPackageChecksum = [u8; 32];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum VersionToken<'raw> {
     Alpha(&'raw str),
-    Numeric(u64),
+    Numeric(&'raw str),
+}
+
+impl PartialOrd for VersionToken<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for VersionToken<'_> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match (self, other) {
+            (VersionToken::Alpha(left), VersionToken::Alpha(right)) => left.cmp(right),
+            (VersionToken::Numeric(left), VersionToken::Numeric(right)) => {
+                left.len().cmp(&right.len()).then_with(|| left.cmp(right))
+            }
+            (VersionToken::Alpha(_), VersionToken::Numeric(_)) => Ordering::Less,
+            (VersionToken::Numeric(_), VersionToken::Alpha(_)) => Ordering::Greater,
+        }
+    }
+}
+
+struct VersionTokens<'raw> {
+    raw: &'raw str,
+    index: usize,
+}
+
+impl<'raw> Iterator for VersionTokens<'raw> {
+    type Item = VersionToken<'raw>;
+
+    fn next(&mut self) -> Option<VersionToken<'raw>> {
+        let bytes = self.raw.as_bytes();
+
+        while self.index < bytes.len() && !bytes[self.index].is_ascii_alphanumeric() {
+            self.index += 1;
+        }
+        if self.index == bytes.len() {
+            return None;
+        }
+
+        let start = self.index;
+        if bytes[start].is_ascii_digit() {
+            while self.index < bytes.len() && bytes[self.index].is_ascii_digit() {
+                self.index += 1;
+            }
+            let digits = &self.raw[start..self.index];
+            Some(VersionToken::Numeric(digits.trim_start_matches('0')))
+        } else {
+            while self.index < bytes.len() && bytes[self.index].is_ascii_alphabetic() {
+                self.index += 1;
+            }
+            Some(VersionToken::Alpha(&self.raw[start..self.index]))
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,7 +167,7 @@ impl Default for CVersion {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, CStruct)]
+#[derive(Debug, Clone, Default, CStruct)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[abi(lib = 4, decode = 4, layout = 0x26bcfdb015388009)]
 pub struct Version {
@@ -138,35 +191,18 @@ impl Version {
         }
     }
 
-    fn tokenize(&self) -> Vec<VersionToken<'_>> {
-        let bytes = self.raw.as_bytes();
-        let mut tokens = Vec::new();
-        let mut index = 0;
-
-        while index < bytes.len() {
-            if !bytes[index].is_ascii_alphanumeric() {
-                index += 1;
-                continue;
-            }
-
-            let start = index;
-            if bytes[index].is_ascii_digit() {
-                while index < bytes.len() && bytes[index].is_ascii_digit() {
-                    index += 1;
-                }
-                let value = self.raw[start..index].parse().unwrap_or(u64::MAX);
-                tokens.push(VersionToken::Numeric(value));
-            } else {
-                while index < bytes.len() && bytes[index].is_ascii_alphabetic() {
-                    index += 1;
-                }
-                tokens.push(VersionToken::Alpha(&self.raw[start..index]));
-            }
-        }
-
-        tokens
+    fn tokens(&self) -> VersionTokens<'_> {
+        VersionTokens { raw: &self.raw, index: 0 }
     }
 }
+
+impl PartialEq for Version {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Version {}
 
 impl PartialOrd for Version {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
@@ -180,15 +216,12 @@ impl Ord for Version {
             return self.epoch.cmp(&other.epoch);
         }
 
-        let self_tokens = self.tokenize();
-        let other_tokens = other.tokenize();
-
-        let mut self_iter = self_tokens.iter();
-        let mut other_iter = other_tokens.iter();
+        let mut self_iter = self.tokens();
+        let mut other_iter = other.tokens();
 
         loop {
             match (self_iter.next(), other_iter.next()) {
-                (Some(a), Some(b)) => match a.cmp(b) {
+                (Some(a), Some(b)) => match a.cmp(&b) {
                     Ordering::Equal => continue,
                     ordering => return ordering,
                 },
@@ -238,7 +271,7 @@ impl<'data> FromC<'data> for PackageChecksum {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, CFree, CLayout, CNew, CValidate)]
+#[derive(CFree, CLayout, CNew, CValidate)]
 #[abi(lib = 4, decode = 4, layout = 0x6c425aa5886be937)]
 pub struct CPackageDependency {
     pub struct_size: usize,
@@ -265,7 +298,7 @@ impl From<PackageDependency> for CPackageDependency {
                 CVersion {
                     struct_size: 0,
                     epoch: 0,
-                    raw: CSlice::from_slice(None),
+                    raw: CSlice::default(),
                 },
             ),
             VersionRequirement::Bounded { constraint, version } => (constraint.wire_bits(), CVersion::from(version)),

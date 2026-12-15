@@ -20,16 +20,14 @@ where
     Request: TryFrom<&'request CRequest, Error = ErrorKind>,
     State: CommandState,
 {
-    let request = match Request::try_from(request) {
-        Ok(request) => request,
-        Err(kind) => return unsafe { write_error(err_out, Error::request::<State>(kind)) },
-    };
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let request = Request::try_from(request).map_err(Error::request::<State>)?;
+        run(request).map_err(|(state, kind, subject)| Error::new(state, kind).with_subject(subject))
+    }));
 
-    match catch_unwind(AssertUnwindSafe(|| run(request))) {
+    match result {
         Ok(Ok(())) => SUCCESS_STATUS,
-        Ok(Err((state, kind, subject))) => unsafe {
-            write_error(err_out, Error::new(state, kind).with_subject(subject))
-        },
+        Ok(Err(error)) => unsafe { write_error(err_out, error) },
         Err(_) => unsafe { write_error(err_out, Error::request::<State>(ErrorKind::Unexpected)) },
     }
 }
@@ -46,24 +44,25 @@ where
     Request: TryFrom<&'request CRequest, Error = ErrorKind>,
     State: CommandState,
 {
+    if !request.is_aligned() {
+        return unsafe { write_error(err_out, Error::request::<State>(ErrorKind::InvalidEntry)) };
+    }
+
     let Some(borrowed_request) = (unsafe { request.as_ref() }) else {
         return unsafe { write_error(err_out, Error::request::<State>(ErrorKind::InvalidEntry)) };
     };
 
-    let converted_request = match Request::try_from(borrowed_request) {
-        Ok(converted_request) => converted_request,
-        Err(kind) => return unsafe { write_error(err_out, Error::request::<State>(kind)) },
-    };
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let converted_request = Request::try_from(borrowed_request).map_err(Error::request::<State>)?;
+        let value = run(converted_request)
+            .map_err(|(state, kind, subject)| Error::new(state, kind).with_subject(subject))?;
+        unsafe { (*request).write_output(value) };
+        Ok(())
+    }));
 
-    match catch_unwind(AssertUnwindSafe(|| run(converted_request))) {
-        Ok(Ok(value)) => {
-            unsafe { (*request).write_output(value) };
-
-            SUCCESS_STATUS
-        }
-        Ok(Err((state, kind, subject))) => unsafe {
-            write_error(err_out, Error::new(state, kind).with_subject(subject))
-        },
+    match result {
+        Ok(Ok(())) => SUCCESS_STATUS,
+        Ok(Err(error)) => unsafe { write_error(err_out, error) },
         Err(_) => unsafe { write_error(err_out, Error::request::<State>(ErrorKind::Unexpected)) },
     }
 }

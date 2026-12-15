@@ -5,7 +5,7 @@
 
 use up_macro_kit::CStruct;
 
-use crate::ffi::{CSlice, CVec};
+use crate::ffi::{CBool, CSlice, CVec};
 use crate::package::{CVersion, Version};
 use crate::state::Operation;
 use crate::{FileDiffKind, PackageDiffKind};
@@ -34,21 +34,24 @@ pub struct DiffPackageEntry {
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xa08a9203c477c8bb)]
+#[abi(lib = 4, layout = 0xf8dbfff5417fb188)]
 pub struct SearchFileEntry {
     #[c(CSlice)]
     pub path: String,
     #[c(CSlice)]
     pub package_name: String,
+    #[c(CBool)]
     pub is_user: bool,
 }
 
 #[derive(Debug, Clone, CStruct)]
-#[abi(lib = 4, layout = 0xd30444b5f20b85a8)]
+#[abi(lib = 4, layout = 0x928d8cc6836252e4)]
 pub struct DeployEntry {
     #[c(CSlice)]
     pub digest: String,
+    #[c(CBool)]
     pub pinned: bool,
+    #[c(CBool)]
     pub current: bool,
 }
 

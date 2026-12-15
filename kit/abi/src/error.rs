@@ -23,7 +23,7 @@ impl Default for CError {
             operation: 0,
             state: 0,
             kind: 0,
-            subject: CSlice::from_slice(None),
+            subject: CSlice::default(),
         }
     }
 }

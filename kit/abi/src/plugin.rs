@@ -67,7 +67,7 @@ impl PluginAbi {
 }
 
 #[repr(C, align(4))]
-#[derive(Debug, Clone, Copy, CLayout)]
+#[derive(Debug, CLayout)]
 #[abi(boot = 4, decode = 4, layout = 0xef3fc9c37b9bd7bd)]
 pub struct PluginNote {
     pub name_size: u32,

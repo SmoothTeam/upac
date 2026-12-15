@@ -27,7 +27,7 @@ impl<'input> Macro<'input> for CValidate<'input> {
     fn expand(&self) -> TokenStream2 {
         let (impl_generics, self_type) = self.input.impl_header();
         let size_check = self.size_check();
-        let is_absent = self.is_absent();
+        let is_none_marker = self.is_none_marker();
         let field_checks = self
             .input
             .fields
@@ -49,7 +49,7 @@ impl<'input> Macro<'input> for CValidate<'input> {
                     unsafe { Self::validate(self) }
                 }
 
-                #is_absent
+                #is_none_marker
             }
         }
     }
@@ -62,10 +62,10 @@ impl CValidate<'_> {
             .then(|| quote! { ::up_abi_kit::ffi::check_size::<Self>(self.struct_size)?; })
     }
 
-    fn is_absent(&self) -> Option<TokenStream2> {
+    fn is_none_marker(&self) -> Option<TokenStream2> {
         self.input.struct_size.then(|| {
             quote! {
-                fn is_absent(&self) -> bool {
+                fn is_none_marker(&self) -> bool {
                     self.struct_size == 0
                 }
             }
@@ -89,7 +89,7 @@ impl CValidate<'_> {
 
         let value_check = if field.attrs.optional {
             quote! {
-                if !::up_abi_kit::ffi::CValidatable::is_absent(&self.#ident) {
+                if !::up_abi_kit::ffi::CValidatable::is_none_marker(&self.#ident) {
                     #type_check
                     #non_empty_check
                 }

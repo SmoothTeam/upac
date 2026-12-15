@@ -30,13 +30,13 @@ impl<'input> Macro<'input> for CFree<'input> {
 
         quote! {
             impl #impl_generics #self_type {
-                pub unsafe fn free(&self) {
-                    #(unsafe { ::up_abi_kit::ffi::CFreeable::free(&self.#idents) };)*
+                pub unsafe fn free(self) {
+                    #(unsafe { ::up_abi_kit::ffi::CFreeable::free(self.#idents) };)*
                 }
             }
 
             impl #impl_generics ::up_abi_kit::ffi::CFreeable for #self_type {
-                unsafe fn free(&self) {
+                unsafe fn free(self) {
                     unsafe { Self::free(self) }
                 }
             }

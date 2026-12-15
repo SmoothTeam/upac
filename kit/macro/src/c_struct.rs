@@ -88,8 +88,6 @@ impl<'input> Macro<'input> for CStruct<'input> {
         quote! {
             #[repr(C)]
             #[derive(
-                Clone,
-                Copy,
                 ::up_macro_kit::CFree,
                 ::up_macro_kit::CLayout,
                 ::up_macro_kit::CNew,
