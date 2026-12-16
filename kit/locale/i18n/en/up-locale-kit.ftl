@@ -1,0 +1,40 @@
+abi-version-mismatch = ABI version mismatch
+
+error = Error
+
+err-unexpected = Unexpected error
+err-oom = Out of memory
+err-not-found = File not found
+err-already-exists = Already exists
+err-permission-denied = Permission denied
+err-requires-root = This command requires root
+err-invalid-path = Invalid path
+err-no-space = No space left
+err-cancelled = Cancelled
+err-read = Read failed
+err-write = Write failed
+err-not-initialized = Not initialized
+err-abi-mismatch = ABI mismatch
+err-invalid-entry = Invalid entry
+err-not-a-partition = Not a partition: pass a partition such as /dev/vda1, not a whole disk
+err-wrong-partition-type = The partition has a different GPT type than required
+err-unsupported-filesystem = No supported filesystem on the partition: format it first (up-sp format create)
+err-tool-not-installed = A required program is not installed on this system (e.g. dracut or mkinitcpio for --initramfs-generator)
+err-tool-failed = An external program failed; see its output above
+err-rollback-failed = The operation failed and undoing its partial changes failed too; the system may be left inconsistent
+
+clap-usage = Usage
+clap-options = Options
+clap-arguments = Arguments
+clap-commands = Commands
+clap-help = Print help
+clap-version = Print version
+clap-help-subcommand = Print this message or the help of the given subcommand(s)
+clap-error = error
+clap-error-try-help = For more information, try '{ $help }'.
+clap-error-missing-argument = the following required arguments were not provided: { $arguments }
+clap-error-invalid-value = invalid value '{ $value }' for '{ $argument }'
+clap-error-unknown-argument = unexpected argument '{ $argument }' found
+clap-error-unknown-subcommand = unrecognized subcommand '{ $subcommand }'
+clap-error-missing-subcommand = '{ $command }' requires a subcommand but one was not provided
+clap-error-conflict = the argument '{ $argument }' cannot be used with '{ $prior }'

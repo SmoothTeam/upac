@@ -1,0 +1,40 @@
+abi-version-mismatch = Несовпадение версии ABI
+
+error = Ошибка
+
+err-unexpected = Неожиданная ошибка
+err-oom = Недостаточно памяти
+err-not-found = Файл не найден
+err-already-exists = Уже существует
+err-permission-denied = Доступ запрещён
+err-requires-root = Для этой команды нужны права root
+err-invalid-path = Неверный путь
+err-no-space = Нет свободного места
+err-cancelled = Отменено
+err-read = Ошибка чтения
+err-write = Ошибка записи
+err-not-initialized = Не инициализировано
+err-abi-mismatch = Несовпадение ABI
+err-invalid-entry = Некорректная запись
+err-not-a-partition = Это не раздел: укажите раздел, например /dev/vda1, а не целый диск
+err-wrong-partition-type = У раздела не тот тип в GPT, что требуется
+err-unsupported-filesystem = На разделе нет поддерживаемой файловой системы: сначала отформатируйте его (up-sp format create)
+err-tool-not-installed = В системе не установлена нужная программа (например, dracut или mkinitcpio для --initramfs-generator)
+err-tool-failed = Внешняя программа завершилась с ошибкой; её вывод выше
+err-rollback-failed = Операция завершилась с ошибкой, и отменить её частичные изменения тоже не удалось; система может остаться в несогласованном состоянии
+
+clap-usage = Использование
+clap-options = Параметры
+clap-arguments = Аргументы
+clap-commands = Команды
+clap-help = Показать справку
+clap-version = Показать версию
+clap-help-subcommand = Показать эту справку или справку по указанной подкоманде
+clap-error = ошибка
+clap-error-try-help = Подробнее: '{ $help }'.
+clap-error-missing-argument = не указаны обязательные аргументы: { $arguments }
+clap-error-invalid-value = недопустимое значение '{ $value }' для '{ $argument }'
+clap-error-unknown-argument = неизвестный аргумент '{ $argument }'
+clap-error-unknown-subcommand = неизвестная подкоманда '{ $subcommand }'
+clap-error-missing-subcommand = '{ $command }' требует подкоманду
+clap-error-conflict = аргумент '{ $argument }' нельзя использовать вместе с '{ $prior }'
