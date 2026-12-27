@@ -7,7 +7,7 @@ use proc_macro2::{Literal, TokenStream as TokenStream2};
 
 use quote::{ToTokens, quote};
 
-use syn::Ident;
+use syn::{Ident, parse_str};
 
 use toml::{Table, Value};
 
@@ -30,10 +30,11 @@ impl Constant {
         }
     }
 
-    pub(crate) fn expand(&self, name: &Ident) -> TokenStream2 {
+    pub(crate) fn expand(&self, key: &str) -> Result<TokenStream2, String> {
         let Self { ty, value } = self;
+        let name = parse_str::<Ident>(&key.to_uppercase()).map_err(|_| "not a valid Rust name")?;
 
-        quote! { pub const #name: #ty = #value; }
+        Ok(quote! { pub const #name: #ty = #value; })
     }
 
     fn new(ty: Type, value: impl ToTokens) -> Self {
@@ -91,19 +92,17 @@ impl Constant {
     }
 
     fn typed(table: &Table) -> Result<Self, String> {
-        if table.len() != 2 {
-            return Err("a constant must hold exactly `type` and `value`".to_owned());
-        }
+        let (Some(ty), Some(value), 2) = (
+            table.get(Key::Type.as_ref()),
+            table.get(Key::Value.as_ref()),
+            table.len(),
+        ) else {
+            return Err("a table must hold exactly `type` and `value`".to_owned());
+        };
 
-        let ty = table
-            .get(Key::Type.as_ref())
-            .and_then(Value::as_str)
-            .ok_or("`type` must be a string")?
-            .parse()?;
-
-        match (ty, table.get(Key::Value.as_ref())) {
-            (Type::Slice(item), Some(Value::Array(numbers))) => Self::bytes(*item, numbers),
-            (ty, Some(Value::Integer(number))) => Self::integer(ty, *number),
+        match (ty.as_str().ok_or("`type` must be a string")?.parse()?, value) {
+            (Type::Slice(item), Value::Array(numbers)) => Self::bytes(*item, numbers),
+            (ty, Value::Integer(number)) => Self::integer(ty, *number),
             _ => Err("`type` does not match `value`".to_owned()),
         }
     }
