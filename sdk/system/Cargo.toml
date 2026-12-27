@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 [package]
-name = "upac-lib-decoder-kit"
-description = "upac's package decoder kit: tools a decoder plugin uses to turn a package archive into a tree and objects"
+name = "up-system-sdk"
+description = "up's system kit: sysroot, prefix, image, deploy and database handling over composefs"
 version.workspace = true
 
 edition.workspace = true
@@ -14,28 +14,26 @@ rust-version.workspace = true
 license.workspace = true
 
 readme.workspace = true
-homepage.workspace = true
 repository.workspace = true
 
 keywords.workspace = true
 categories.workspace = true
 
-include = ["/src", "lib.toml", "build.rs"]
+include = ["/src", "layout.toml", "build.rs"]
 
 [lints]
 workspace = true
 
-[lib]
-name = "upac_decoder_kit"
-
 [dependencies]
-upac-lib-kit       = { workspace = true }
+up-abi-kit   = { workspace = true, features = ["serde"] }
+up-const-kit = { workspace = true }
 
+rustix    = { workspace = true, features = ["mount", "net", "thread"] }
+anyhow    = { workspace = true }
 composefs = { workspace = true }
-nix       = { workspace = true }
-tar       = { workspace = true }
-
-zerocopy = { version = "0.8" }
+serde     = { workspace = true }
+tempfile  = { workspace = true }
+toml      = { workspace = true }
 
 [build-dependencies]
 toml = { workspace = true }

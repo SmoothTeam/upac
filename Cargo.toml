@@ -1,37 +1,42 @@
 [workspace]
 resolver = "3"
 members = [
-    "cli/up",
-    "cli/up-sign",
-    "cli/up-setup",
-    "lib/up-kit",
-    "lib/up-macro",
-    "lib/up",
-    "lib/up-sp",
-    "plugin/boot/boot-kit",
+    "cli/package",
+    "cli/setup",
+    "kit/abi",
+    "kit/const",
+    "kit/locale",
+    "kit/macro",
+    "sdk/boot",
+    "sdk/decode",
+    "sdk/system",
+    "lib/core",
+    "lib/setup",
     "plugin/boot/uki",
     "plugin/boot/systemd-boot",
     "plugin/boot/grub",
     "plugin/boot/refind",
-    "plugin/decode/decode-kit",
     "plugin/decode/alpm",
     "plugin/decode/deb",
     "plugin/decode/rpm",
     "plugin/decode/xbps"]
+default-members = ["kit/abi"]
 
 [workspace.package]
 version = "0.2.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.100"
 
 license = "LGPL-3.0-or-later WITH LGPL-3.0-linking-exception"
 
 readme = "README.md"
-homepage = "https://github.com/SmoothTeam/upac"
 repository = "https://github.com/SmoothTeam/upac"
 
 keywords = ["package-manager", "installer", "cli", "linux"]
 categories = ["command-line-utilities", "command-line-interface"]
+
+[workspace.lints.cargo]
+unexpected_dependencies = "deny"
 
 [workspace.lints.rust]
 explicit_outlives_requirements = "warn"
@@ -44,16 +49,16 @@ dbg_macro = "warn"
 str_to_string = "warn"
 
 [workspace.dependencies]
-upac-lib-kit            = { path = "lib/up-kit" }
-upac-lib-macro          = { path = "lib/up-macro" }
-upac-lib-decoder-kit    = { path = "plugin/decode/decode-kit" }
-upac-lib-booter-kit     = { path = "plugin/boot/boot-kit" }
+up-abi-kit      = { path = "kit/abi" }
+up-const-kit    = { path = "kit/const" }
+up-locale-kit   = { path = "kit/locale" }
+up-macro-kit    = { path = "kit/macro" }
 
-upac-lib = { path = "lib/up" }
-upac-lib-setup    = { path = "lib/up-sp" }
+up-system-sdk  = { path = "sdk/system" }
+up-decode-sdk  = { path = "sdk/decode" }
+up-boot-sdk    = { path = "sdk/boot" }
 
 i18n-embed    = { version = "0.16", features = ["fluent-system", "desktop-requester", "filesystem-assets"] }
-composefs-oci = { version = "0.10.0", features = ["composefs-boot", "boot", "tar"] }
 nix           = { version = "0.31.3", features = ["mount", "sched", "fs", "net"] }
 composefs     = { version = "0.10.0", features = ["tempfile"] }
 clap          = { version = "4.6.1", features = ["derive"] }
@@ -61,17 +66,15 @@ uuid          = { version = "1", features = ["v4"] }
 serde         = { version = "1", features = ["derive"] }
 syn           = { version = "3", features = ["full", "visit"] }
 ctrlc         = { version = "3.5.2", features = ["termination"] }
-object        = { version = "0.39.1", default-features = false, features = ["read_core", "elf", "std"] }
+zerocopy       = { version = "0.8", features = ["derive"] }
 rustix        = { version = "1.1.6", features = ["fs"] }
 
 colored        = "3.1.1"
 libloading     = "0.9"
 proc-macro2    = "1"
 toml           = "1.1.2"
-sha2           = "0.11"
 anyhow         = "1"
 quote          = "1"
-composefs-boot = "0.10.0"
 indicatif      = "0.18.4"
 efivar         = "2.0.0"
 gptman         = "3.1.1"
@@ -86,6 +89,8 @@ tar            = "0.4.46"
 xz2            = "0.1.7"
 zstd           = "0.14"
 i18n-embed-fl  = "0.10"
+rust-embed     = "8.12.0"
+unic-langid    = { version = "0.9", features = ["macros"] }
 
 [profile.dev]
 opt-level = 0

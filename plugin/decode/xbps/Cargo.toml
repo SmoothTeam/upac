@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 [package]
-name = "upac-decoder-xbps"
-description = "XBPS (.xbps) package decoder plugin for upac, implementing Void Linux's xbps package format"
+name = "up-decode-xbps"
+description = "XBPS (.xbps) package decoder plugin for up, implementing Void Linux's xbps package format"
 version.workspace = true
 
 edition.workspace = true
@@ -14,7 +14,6 @@ rust-version.workspace = true
 license.workspace = true
 
 readme.workspace = true
-homepage.workspace = true
 repository.workspace = true
 
 keywords.workspace = true
@@ -24,12 +23,13 @@ categories.workspace = true
 workspace = true
 
 [lib]
-name = "upac_decoder_xbps"
+name = "up_decode_xbps"
 crate-type = ["cdylib"]
 
 [dependencies]
-upac-lib-decoder-kit = { workspace = true }
-upac-lib-kit         = { workspace = true }
+up-abi-kit    = { workspace = true }
+up-const-kit  = { workspace = true }
+up-decode-sdk = { workspace = true }
 
 flate2    = { workspace = true }
 quick-xml = { workspace = true }

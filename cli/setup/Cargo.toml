@@ -4,15 +4,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 [package]
-name = "upac-setup-cli"
-description = "First-boot bootstrap installer CLI, driving upac-setup"
+name = "up-setup-cli"
+description = "First-boot bootstrap installer CLI, driving up-setup"
 version.workspace = true
 
 edition.workspace = true
 rust-version.workspace = true
 
 readme.workspace = true
-homepage.workspace = true
 repository.workspace = true
 
 keywords.workspace = true
@@ -28,9 +27,9 @@ name = "up-sp"
 path = "src/main.rs"
 
 [dependencies]
-upac-lib-setup = { workspace = true }
-
-upac-lib-kit = { workspace = true, features = ["locale"] }
+up-abi-kit    = { workspace = true }
+up-const-kit  = { workspace = true }
+up-locale-kit = { workspace = true }
 
 colored       = { workspace = true }
 anyhow        = { workspace = true }
@@ -40,9 +39,7 @@ indicatif     = { workspace = true }
 i18n-embed    = { workspace = true }
 i18n-embed-fl = { workspace = true }
 
-nix = { version = "0.31.3", features = ["user"] }
+nix = { workspace = true, features = ["user"] }
 
-rust-embed = "8.12.0"
+rust-embed = { workspace = true }
 
-[build-dependencies]
-toml = { workspace = true }

@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 [package]
-name = "upac-booters-grub"
-description = "GRUB (BLS via blscfg) boot plugin for upac: one-shot/persistent reboot selection via grub-reboot/grub-set-default"
+name = "up-boot-grub"
+description = "GRUB (BLS via blscfg) boot plugin for up: one-shot/persistent reboot selection via grub-reboot/grub-set-default"
 version.workspace = true
 
 edition.workspace = true
@@ -14,7 +14,6 @@ rust-version.workspace = true
 license.workspace = true
 
 readme.workspace = true
-homepage.workspace = true
 repository.workspace = true
 
 keywords.workspace = true
@@ -24,12 +23,13 @@ categories.workspace = true
 workspace = true
 
 [lib]
-name = "upac_boot_grub"
+name = "up_boot_grub"
 crate-type = ["cdylib"]
 
 [dependencies]
-upac-lib-booter-kit = { workspace = true }
-upac-lib-kit        = { workspace = true }
+up-abi-kit   = { workspace = true }
+up-boot-sdk  = { workspace = true }
+up-const-kit = { workspace = true }
 
 [build-dependencies]
 toml = { workspace = true }

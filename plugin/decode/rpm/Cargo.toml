@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 [package]
-name = "upac-decoder-rpm"
-description = "RPM (.rpm) package decoder plugin for upac, implementing rpm's package format"
+name = "up-decode-rpm"
+description = "RPM (.rpm) package decoder plugin for up, implementing rpm's package format"
 version.workspace = true
 
 edition.workspace = true
@@ -14,7 +14,6 @@ rust-version.workspace = true
 license.workspace = true
 
 readme.workspace = true
-homepage.workspace = true
 repository.workspace = true
 
 keywords.workspace = true
@@ -24,12 +23,14 @@ categories.workspace = true
 workspace = true
 
 [lib]
-name = "upac_decoder_rpm"
+name = "up_decode_rpm"
 crate-type = ["cdylib"]
 
 [dependencies]
-upac-lib-decoder-kit = { workspace = true }
-upac-lib-kit         = { workspace = true }
+up-abi-kit    = { workspace = true }
+up-const-kit  = { workspace = true }
+up-decode-sdk = { workspace = true }
+up-system-sdk = { workspace = true }
 
 composefs     = { workspace = true }
 cpio          = { workspace = true }

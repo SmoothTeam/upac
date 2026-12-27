@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 [package]
-name = "upac-lib-setup"
+name = "up-setup-lib"
 description = "First-boot bootstrap installer: initial disk layout for a blank system"
 version.workspace = true
 
@@ -14,7 +14,6 @@ rust-version.workspace = true
 license.workspace = true
 
 readme.workspace = true
-homepage.workspace = true
 repository.workspace = true
 
 keywords.workspace = true
@@ -24,21 +23,17 @@ categories.workspace = true
 workspace = true
 
 [lib]
-name = "upac_setup"
-crate-type = ["cdylib", "rlib"]
+name = "up_setup"
+crate-type = ["cdylib"]
 
 [dependencies]
-upac-lib-decoder-kit    = { workspace = true }
-upac-lib-booter-kit     = { workspace = true }
-upac-lib-macro          = { workspace = true }
-upac-lib-kit            = { workspace = true, features = ["gpt", "tree", "store", "sysroot"] }
+up-abi-kit    = { workspace = true }
+up-const-kit  = { workspace = true }
+up-macro-kit  = { workspace = true }
+up-system-sdk = { workspace = true }
 
 composefs  = { workspace = true }
 nix        = { workspace = true }
-anyhow     = { workspace = true }
-serde      = { workspace = true }
-sha2       = { workspace = true }
-toml       = { workspace = true }
 uuid       = { workspace = true }
 tar        = { workspace = true }
 flate2     = { workspace = true }
@@ -51,6 +46,3 @@ sevenz-rust2 = "0.25.0"
 btrfs-mkfs = "0.13.0"
 fatfs      = "0.3"
 zip = "9.4.2"
-
-[build-dependencies]
-toml = { workspace = true }
