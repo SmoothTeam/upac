@@ -8,7 +8,7 @@ extern crate self as up_abi_kit;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU8, Ordering as AtomicOrdering};
 
-use up_macro_kit::{CEnum, CStruct};
+use up_macro_kit::{CEnum, CNew, CStruct};
 
 use self::error::{CError, ErrorKind};
 use self::ffi::{CSlice, FromC, IntoC};
@@ -129,7 +129,7 @@ impl<'data> FromC<'data> for &'data CancelToken {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, CStruct)]
+#[derive(Debug, Clone, PartialEq, Eq, CNew, CStruct)]
 #[abi(lib = 4, setup = 3, size = 48, layout = 0x6d484d2959bd77cd)]
 pub struct ProgressEvent<'event> {
     pub stage: u32,

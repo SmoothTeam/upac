@@ -38,10 +38,9 @@ pub enum Operation {
     BootSetDefault = 27,
 }
 
-pub const REQUEST_STATE: u32 = 0;
-
 pub trait CommandState: Copy {
     const OPERATION: Operation;
+    const REQUEST: Self;
 
     fn as_u32(self) -> u32;
 }

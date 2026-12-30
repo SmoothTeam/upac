@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 use std::ffi::FromBytesWithNulError;
+use std::fs::TryLockError;
 use std::io::{Error as IoError, ErrorKind as IoErrorKind};
 use std::mem::size_of;
 use std::str::Utf8Error;
@@ -14,7 +15,7 @@ use zerocopy::SizeError;
 
 use crate::SUCCESS_STATUS;
 use crate::ffi::CSlice;
-use crate::state::{CommandState, Operation, REQUEST_STATE};
+use crate::state::{CommandState, Operation};
 
 impl Default for CError {
     fn default() -> Self {
@@ -46,15 +47,6 @@ impl Error {
         Error {
             operation: State::OPERATION,
             state: state.as_u32(),
-            kind,
-            subject: None,
-        }
-    }
-
-    pub fn request<State: CommandState>(kind: ErrorKind) -> Self {
-        Error {
-            operation: State::OPERATION,
-            state: REQUEST_STATE,
             kind,
             subject: None,
         }
@@ -102,6 +94,7 @@ pub enum ErrorKind {
     MalformedMetadata = 23,
     EfiUnavailable = 24,
     ErrorNotFound = 25,
+    Busy = 26,
 }
 
 impl From<IoError> for ErrorKind {
@@ -131,5 +124,14 @@ impl From<Utf8Error> for ErrorKind {
 impl<Source, Destination: ?Sized> From<SizeError<Source, Destination>> for ErrorKind {
     fn from(_: SizeError<Source, Destination>) -> Self {
         ErrorKind::AbiMismatch
+    }
+}
+
+impl From<TryLockError> for ErrorKind {
+    fn from(error: TryLockError) -> Self {
+        match error {
+            TryLockError::WouldBlock => ErrorKind::Busy,
+            TryLockError::Error(error) => error.into(),
+        }
     }
 }

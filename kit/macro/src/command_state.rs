@@ -12,6 +12,7 @@ use crate::common::{EnumInput, Errors, Macro};
 pub(crate) struct CommandState<'input> {
     input: EnumInput<'input>,
     operation: Ident,
+    request: &'input Ident,
 }
 
 impl<'input> Macro<'input> for CommandState<'input> {
@@ -37,6 +38,7 @@ impl<'input> Macro<'input> for CommandState<'input> {
         }
 
         Ok(CommandState {
+            request: first.ident,
             input: parsed,
             operation,
         })
@@ -45,10 +47,12 @@ impl<'input> Macro<'input> for CommandState<'input> {
     fn expand(&self) -> TokenStream2 {
         let name = &self.input.name;
         let operation = &self.operation;
+        let request = self.request;
 
         quote! {
             impl ::up_abi_kit::state::CommandState for #name {
                 const OPERATION: ::up_abi_kit::state::Operation = ::up_abi_kit::state::Operation::#operation;
+                const REQUEST: Self = Self::#request;
 
                 fn as_u32(self) -> u32 {
                     self as u32

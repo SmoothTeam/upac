@@ -22,6 +22,7 @@ err-unsupported-filesystem = No supported filesystem on the partition: format it
 err-tool-not-installed = A required program is not installed on this system (e.g. dracut or mkinitcpio for --initramfs-generator)
 err-tool-failed = An external program failed; see its output above
 err-rollback-failed = The operation failed and undoing its partial changes failed too; the system may be left inconsistent
+err-busy = up is already running: wait for the other operation to finish
 
 clap-usage = Usage
 clap-options = Options

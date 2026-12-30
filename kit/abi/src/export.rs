@@ -21,14 +21,14 @@ where
     State: CommandState,
 {
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let request = Request::try_from(request).map_err(Error::request::<State>)?;
+        let request = Request::try_from(request).map_err(|kind| Error::new(State::REQUEST, kind))?;
         run(request).map_err(|(state, kind, subject)| Error::new(state, kind).with_subject(subject))
     }));
 
     match result {
         Ok(Ok(())) => SUCCESS_STATUS,
         Ok(Err(error)) => unsafe { write_error(err_out, error) },
-        Err(_) => unsafe { write_error(err_out, Error::request::<State>(ErrorKind::Unexpected)) },
+        Err(_) => unsafe { write_error(err_out, Error::new(State::REQUEST, ErrorKind::Unexpected)) },
     }
 }
 
@@ -45,15 +45,15 @@ where
     State: CommandState,
 {
     if !request.is_aligned() {
-        return unsafe { write_error(err_out, Error::request::<State>(ErrorKind::InvalidEntry)) };
+        return unsafe { write_error(err_out, Error::new(State::REQUEST, ErrorKind::InvalidEntry)) };
     }
 
     let Some(borrowed_request) = (unsafe { request.as_ref() }) else {
-        return unsafe { write_error(err_out, Error::request::<State>(ErrorKind::InvalidEntry)) };
+        return unsafe { write_error(err_out, Error::new(State::REQUEST, ErrorKind::InvalidEntry)) };
     };
 
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let converted_request = Request::try_from(borrowed_request).map_err(Error::request::<State>)?;
+        let converted_request = Request::try_from(borrowed_request).map_err(|kind| Error::new(State::REQUEST, kind))?;
         let value = run(converted_request)
             .map_err(|(state, kind, subject)| Error::new(state, kind).with_subject(subject))?;
         unsafe { (*request).write_output(value) };
@@ -63,7 +63,7 @@ where
     match result {
         Ok(Ok(())) => SUCCESS_STATUS,
         Ok(Err(error)) => unsafe { write_error(err_out, error) },
-        Err(_) => unsafe { write_error(err_out, Error::request::<State>(ErrorKind::Unexpected)) },
+        Err(_) => unsafe { write_error(err_out, Error::new(State::REQUEST, ErrorKind::Unexpected)) },
     }
 }
 
