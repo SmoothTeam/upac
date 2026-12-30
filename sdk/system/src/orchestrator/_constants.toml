@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 JustPav
+# SPDX-FileCopyrightText: 2026 SmoothTeam
+#
+# SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+
+# File up holds an exclusive flock() on while it changes the system; a second
+# concurrent up gets EWOULDBLOCK. The kernel drops the lock when the process
+# dies. Changing the path doesn't break on-disk data compatibility, but
+# a concurrently running old and new up version stop seeing each other as
+# competitors.
+lock_path = "/run/up.lock"

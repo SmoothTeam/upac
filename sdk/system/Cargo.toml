@@ -19,7 +19,7 @@ repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
-include = ["/src", "layout.toml", "build.rs"]
+include = ["/src"]
 
 [lints]
 workspace = true
@@ -28,12 +28,11 @@ workspace = true
 up-abi-kit   = { workspace = true, features = ["serde"] }
 up-const-kit = { workspace = true }
 
-rustix    = { workspace = true, features = ["mount", "net", "thread"] }
+rustix    = { workspace = true, features = ["mount", "thread"] }
 anyhow    = { workspace = true }
 composefs = { workspace = true }
 serde     = { workspace = true }
 tempfile  = { workspace = true }
 toml      = { workspace = true }
 
-[build-dependencies]
-toml = { workspace = true }
+corosensei = { workspace = true }
