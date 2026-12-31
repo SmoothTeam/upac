@@ -25,7 +25,7 @@ include = ["/src"]
 workspace = true
 
 [dependencies]
-up-abi-kit   = { workspace = true, features = ["serde"] }
+up-abi-kit   = { workspace = true, features = ["composefs", "serde"] }
 up-const-kit = { workspace = true }
 
 rustix    = { workspace = true, features = ["mount", "thread"] }
