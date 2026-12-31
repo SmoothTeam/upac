@@ -3,17 +3,8 @@
 #
 # SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-# A deploy is built here first and then renamed into place.
-staging_dir = "state/staging"
-
 # User changes to /etc live in the upper directory of each deploy, /var is shared by all of them.
 etc_dir = "etc"
 upper_dir = "upper"
 var_link = "var"
 var_link_target = "../../var"
-
-# Paths inside the composefs repository: a ref keeps its image alive through gc.
-images_dir = "images"
-current_ref = "images/refs/upac/current"
-next_ref = "images/refs/upac/next"
-deploy_refs_dir = "images/refs/upac/deploy"

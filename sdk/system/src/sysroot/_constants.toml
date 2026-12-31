@@ -9,6 +9,13 @@ sysroot_dir = "sysroot"
 deploys_dir = "state/deploy"
 var_dir = "state/var"
 
+# Named image refs inside the repository: a deploy exists as long as its ref does.
+images_dir = "images"
+refs_dir = "images/refs"
+current_ref = "up/current"
+next_ref = "up/next"
+deploy_refs = "up/deploy"
+
 # Permission set of the physical partition's top directory: only root may look
 # into the deploys and the repository it holds.
 sysroot_root_mode = 0o700

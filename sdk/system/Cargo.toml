@@ -34,5 +34,6 @@ composefs = { workspace = true }
 serde     = { workspace = true }
 tempfile  = { workspace = true }
 toml      = { workspace = true }
+walkdir   = { workspace = true }
 
 corosensei = { workspace = true }

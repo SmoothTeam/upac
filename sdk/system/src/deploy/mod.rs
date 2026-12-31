@@ -3,21 +3,25 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use std::fs::{File, create_dir, read_dir, remove_dir_all, rename};
-use std::os::unix::fs::symlink;
+use std::ffi::CStr;
+use std::fs::{File, copy, create_dir, read_link, remove_dir_all, set_permissions, symlink_metadata};
+use std::io::Error;
+use std::os::unix::fs::{MetadataExt, lchown, symlink};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use rustix::fs::{AtFlags, IFlags, ioctl_getflags, ioctl_setflags, readlinkat, unlinkat};
+use rustix::fs::{
+    AtFlags, CWD, FileType, IFlags, Mode, XattrFlags, ioctl_getflags, ioctl_setflags, lgetxattr, lgetxattr_query,
+    llistxattr, llistxattr_query, lsetxattr, mknodat, statat, unlinkat,
+};
+
+use walkdir::WalkDir;
 
 use up_abi_kit::error::ErrorKind;
 
-use self::layout::{
-    CURRENT_REF, DEPLOY_REFS_DIR, ETC_DIR, IMAGES_DIR, NEXT_REF, STAGING_DIR, UPPER_DIR, VAR_LINK, VAR_LINK_TARGET,
-};
+use self::layout::{ETC_DIR, UPPER_DIR, VAR_LINK, VAR_LINK_TARGET};
 
 use crate::sysroot::Sysroot;
-use crate::sysroot::layout::DEPLOYS_DIR;
+use crate::sysroot::layout::{DEPLOY_REFS, DEPLOYS_DIR, IMAGES_DIR, REFS_DIR};
 use crate::tree::Digest;
 
 pub mod layout {
@@ -40,27 +44,22 @@ impl Deploy {
 
         sysroot.repository().open_digest(deploy.digest.object_id())?;
 
-        if deploy.dir.try_exists()? {
-            return Err(ErrorKind::AlreadyExists);
-        }
-
-        let staging_dir = sysroot.root().join(STAGING_DIR);
-        if staging_dir.try_exists()? {
-            remove_dir_all(&staging_dir)?;
-        }
-
-        create_dir(&staging_dir)?;
-        create_dir(staging_dir.join(ETC_DIR))?;
-        symlink(VAR_LINK_TARGET, staging_dir.join(VAR_LINK))?;
+        create_dir(&deploy.dir)?;
+        create_dir(deploy.dir.join(ETC_DIR))?;
+        symlink(VAR_LINK_TARGET, deploy.dir.join(VAR_LINK))?;
 
         if let Some(source) = config_from {
-            source.copy_upper(&staging_dir)?;
+            let upper_dir = source.dir.join(ETC_DIR).join(UPPER_DIR);
+
+            if upper_dir.try_exists()? {
+                Self::copy_config(&upper_dir, &deploy.dir.join(ETC_DIR).join(UPPER_DIR))?;
+            }
         }
 
-        deploy.write_ref(sysroot, Path::new(DEPLOY_REFS_DIR).join(deploy.digest.to_hex()))?;
-
         sysroot.repository().sync()?;
-        rename(&staging_dir, &deploy.dir)?;
+
+        let image_path = Path::new(IMAGES_DIR).join(deploy.digest.to_hex());
+        sysroot.repository().symlink(deploy.ref_path(), image_path)?;
 
         Ok(deploy)
     }
@@ -70,7 +69,7 @@ impl Deploy {
             return Err(ErrorKind::Busy);
         }
 
-        for pointer in [Self::current(sysroot), Self::next(sysroot)] {
+        for pointer in [sysroot.current(), sysroot.next()] {
             match pointer {
                 Ok(digest) if digest == self.digest => return Err(ErrorKind::Busy),
                 Ok(_) | Err(ErrorKind::NotFound) => {}
@@ -78,11 +77,7 @@ impl Deploy {
             }
         }
 
-        unlinkat(
-            sysroot.repository().repo_fd(),
-            Path::new(DEPLOY_REFS_DIR).join(self.digest.to_hex()),
-            AtFlags::empty(),
-        )?;
+        unlinkat(sysroot.repository().repo_fd(), self.ref_path(), AtFlags::empty())?;
 
         Ok(remove_dir_all(self.dir)?)
     }
@@ -93,41 +88,21 @@ impl Deploy {
             digest,
         };
 
-        if !deploy.dir.try_exists()? {
-            return Err(ErrorKind::NotFound);
-        }
-
+        statat(sysroot.repository().repo_fd(), deploy.ref_path(), AtFlags::empty())?;
         sysroot.repository().open_digest(deploy.digest.object_id())?;
 
         Ok(deploy)
     }
 
     pub fn list(sysroot: &Sysroot) -> Result<impl Iterator<Item = Result<Self, ErrorKind>>, ErrorKind> {
-        Ok(read_dir(sysroot.root().join(DEPLOYS_DIR))?.map(|entry| {
-            let entry = entry?;
-            let name = entry.file_name();
+        let refs = sysroot.repository().list_image_refs(DEPLOY_REFS)?;
 
+        Ok(refs.into_iter().map(|(name, _)| {
             Ok(Self {
-                digest: Digest::from_hex(name.to_str().ok_or(ErrorKind::InvalidEntry)?)?,
-                dir: entry.path(),
+                digest: Digest::from_hex(&name)?,
+                dir: sysroot.root().join(DEPLOYS_DIR).join(name),
             })
         }))
-    }
-
-    pub fn current(sysroot: &Sysroot) -> Result<Digest, ErrorKind> {
-        Self::read_ref(sysroot, CURRENT_REF)
-    }
-
-    pub fn next(sysroot: &Sysroot) -> Result<Digest, ErrorKind> {
-        Self::read_ref(sysroot, NEXT_REF)
-    }
-
-    pub fn set_current(&self, sysroot: &Sysroot) -> Result<(), ErrorKind> {
-        self.write_ref(sysroot, CURRENT_REF)
-    }
-
-    pub fn set_next(&self, sysroot: &Sysroot) -> Result<(), ErrorKind> {
-        self.write_ref(sysroot, NEXT_REF)
     }
 
     pub fn digest(&self) -> &Digest {
@@ -150,36 +125,48 @@ impl Deploy {
         Ok(ioctl_setflags(&dir, ioctl_getflags(&dir)? - IFlags::IMMUTABLE)?)
     }
 
-    fn copy_upper(&self, target_dir: &Path) -> Result<(), ErrorKind> {
-        let upper_dir = self.dir.join(ETC_DIR).join(UPPER_DIR);
-        if !upper_dir.try_exists()? {
-            return Ok(());
-        }
+    fn copy_config(from: &Path, to: &Path) -> Result<(), ErrorKind> {
+        for entry in WalkDir::new(from) {
+            let entry = entry.map_err(Error::from)?;
+            let source = entry.path();
+            let target = to.join(source.strip_prefix(from).map_err(|_| ErrorKind::InvalidEntry)?);
 
-        let output = Command::new("cp")
-            .args(["--archive", "--preserve=xattr"])
-            .arg(upper_dir)
-            .arg(target_dir.join(ETC_DIR))
-            .output()
-            .map_err(|_| ErrorKind::ToolNotInstalled)?;
+            let metadata = symlink_metadata(source)?;
+            let mode = metadata.mode();
+            let file_type = FileType::from_raw_mode(mode);
 
-        if !output.status.success() {
-            return Err(ErrorKind::ToolFailed);
+            match file_type {
+                FileType::Directory => create_dir(&target)?,
+                FileType::Symlink => symlink(read_link(source)?, &target)?,
+                FileType::RegularFile => {
+                    copy(source, &target)?;
+                    File::open(&target)?.set_modified(metadata.modified()?)?;
+                }
+                _ => mknodat(CWD, &target, file_type, Mode::from_raw_mode(mode), metadata.rdev())?,
+            }
+
+            lchown(&target, Some(metadata.uid()), Some(metadata.gid()))?;
+
+            if file_type != FileType::Symlink {
+                set_permissions(&target, metadata.permissions())?;
+            }
+
+            let mut names = vec![0; llistxattr_query(source)?];
+            llistxattr(source, &mut names)?;
+
+            for name in names.split_inclusive(|byte| *byte == 0) {
+                let name = CStr::from_bytes_with_nul(name)?;
+
+                let mut value = vec![0; lgetxattr_query(source, name)?];
+                lgetxattr(source, name, &mut value)?;
+                lsetxattr(&target, name, &value, XattrFlags::empty())?;
+            }
         }
 
         Ok(())
     }
 
-    fn read_ref(sysroot: &Sysroot, path: &str) -> Result<Digest, ErrorKind> {
-        let target = readlinkat(sysroot.repository().repo_fd(), path, Vec::new())?;
-        let (_, hex) = target.to_str()?.rsplit_once('/').ok_or(ErrorKind::InvalidEntry)?;
-
-        Digest::from_hex(hex)
-    }
-
-    fn write_ref(&self, sysroot: &Sysroot, path: impl AsRef<Path>) -> Result<(), ErrorKind> {
-        let image_path = Path::new(IMAGES_DIR).join(self.digest.to_hex());
-
-        Ok(sysroot.repository().symlink(path.as_ref(), image_path)?)
+    fn ref_path(&self) -> PathBuf {
+        Path::new(REFS_DIR).join(DEPLOY_REFS).join(self.digest.to_hex())
     }
 }

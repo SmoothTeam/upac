@@ -3,19 +3,23 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use std::fs::{Permissions, create_dir_all, set_permissions};
+use std::fs::{Permissions, create_dir_all, read_dir, remove_dir_all, set_permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use composefs::repository::{GcResult, Repository, RepositoryConfig};
 
-use rustix::fs::CWD;
+use rustix::fs::{AtFlags, CWD, readlinkat, statat};
+use rustix::io::Errno;
 use rustix::mount::{MountFlags, MountPropagationFlags, mount_change, mount_remount};
 use rustix::thread::{UnshareFlags, unshare_unsafe};
 
 use up_abi_kit::error::ErrorKind;
 
-use self::layout::{DEPLOYS_DIR, REPO_DIR, ROOT_DIR, SYSROOT_DIR, SYSROOT_ROOT_MODE, VAR_DIR};
+use self::layout::{
+    CURRENT_REF, DEPLOY_REFS, DEPLOYS_DIR, IMAGES_DIR, NEXT_REF, REFS_DIR, REPO_DIR, ROOT_DIR, SYSROOT_DIR,
+    SYSROOT_ROOT_MODE, VAR_DIR,
+};
 
 use crate::tree::{Digest, ObjectID};
 
@@ -85,10 +89,56 @@ impl Sysroot {
         &self.repository
     }
 
+    pub fn current(&self) -> Result<Digest, ErrorKind> {
+        self.read_ref(CURRENT_REF)
+    }
+
+    pub fn next(&self) -> Result<Digest, ErrorKind> {
+        self.read_ref(NEXT_REF)
+    }
+
+    pub fn set_current(&self, digest: &Digest) -> Result<(), ErrorKind> {
+        self.write_ref(CURRENT_REF, digest)
+    }
+
+    pub fn set_next(&self, digest: &Digest) -> Result<(), ErrorKind> {
+        self.write_ref(NEXT_REF, digest)
+    }
+
     pub fn gc(&self, kept_images: Option<&[Digest]>) -> Result<GcResult, ErrorKind> {
+        let refs_dir = Path::new(REFS_DIR).join(DEPLOY_REFS);
+
+        for entry in read_dir(self.root.join(DEPLOYS_DIR))? {
+            let entry = entry?;
+            let ref_path = refs_dir.join(entry.file_name());
+
+            match statat(self.repository.repo_fd(), ref_path, AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(_) => {}
+                Err(Errno::NOENT) => remove_dir_all(entry.path())?,
+                Err(errno) => return Err(errno.into()),
+            }
+        }
+
         let digests: Vec<String> = kept_images.unwrap_or_default().iter().map(Digest::to_hex).collect();
         let names: Vec<&str> = digests.iter().map(String::as_str).collect();
 
         Ok(self.repository.gc(&names)?)
+    }
+
+    fn read_ref(&self, name: &str) -> Result<Digest, ErrorKind> {
+        let target = readlinkat(self.repository.repo_fd(), Path::new(REFS_DIR).join(name), Vec::new())?;
+        let (_, hex) = target.to_str()?.rsplit_once('/').ok_or(ErrorKind::InvalidEntry)?;
+
+        Digest::from_hex(hex)
+    }
+
+    fn write_ref(&self, name: &str, digest: &Digest) -> Result<(), ErrorKind> {
+        let refs_dir = Path::new(REFS_DIR);
+        let deploy_ref = refs_dir.join(DEPLOY_REFS).join(digest.to_hex());
+        statat(self.repository.repo_fd(), deploy_ref, AtFlags::empty())?;
+
+        let image_path = Path::new(IMAGES_DIR).join(digest.to_hex());
+
+        Ok(self.repository.symlink(refs_dir.join(name), image_path)?)
     }
 }
