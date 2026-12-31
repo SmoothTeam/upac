@@ -4,10 +4,30 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 use std::ffi::FromBytesWithNulError;
+
+#[cfg(feature = "io")]
 use std::fs::TryLockError;
+#[cfg(feature = "io")]
 use std::io::{Error as IoError, ErrorKind as IoErrorKind};
 use std::mem::size_of;
 use std::str::Utf8Error;
+
+#[cfg(feature = "composefs")]
+use anyhow::Error as AnyhowError;
+
+#[cfg(feature = "composefs")]
+use composefs::ImageNotFound;
+#[cfg(feature = "composefs")]
+use composefs::erofs::reader::ErofsReaderError;
+#[cfg(feature = "composefs")]
+use composefs::fsverity::{CompareVerityError, EnableVerityError, MeasureVerityError};
+#[cfg(feature = "composefs")]
+use composefs::generic_tree::ImageError;
+#[cfg(feature = "composefs")]
+use composefs::repository::RepositoryOpenError;
+
+#[cfg(feature = "rustix")]
+use rustix::io::Errno;
 
 use up_macro_kit::{CEnum, CStruct};
 
@@ -97,18 +117,6 @@ pub enum ErrorKind {
     Busy = 26,
 }
 
-impl From<IoError> for ErrorKind {
-    fn from(error: IoError) -> Self {
-        match error.kind() {
-            IoErrorKind::NotFound => ErrorKind::NotFound,
-            IoErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
-            IoErrorKind::AlreadyExists => ErrorKind::AlreadyExists,
-            IoErrorKind::StorageFull => ErrorKind::NoSpaceLeft,
-            _ => ErrorKind::Unexpected,
-        }
-    }
-}
-
 impl From<FromBytesWithNulError> for ErrorKind {
     fn from(_: FromBytesWithNulError) -> Self {
         ErrorKind::InvalidEntry
@@ -127,11 +135,113 @@ impl<Source, Destination: ?Sized> From<SizeError<Source, Destination>> for Error
     }
 }
 
+#[cfg(feature = "io")]
+impl From<IoErrorKind> for ErrorKind {
+    fn from(kind: IoErrorKind) -> Self {
+        match kind {
+            IoErrorKind::NotFound => ErrorKind::NotFound,
+            IoErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
+            IoErrorKind::AlreadyExists => ErrorKind::AlreadyExists,
+            IoErrorKind::StorageFull => ErrorKind::NoSpaceLeft,
+            _ => ErrorKind::Unexpected,
+        }
+    }
+}
+
+#[cfg(feature = "io")]
+impl From<IoError> for ErrorKind {
+    fn from(error: IoError) -> Self {
+        error.kind().into()
+    }
+}
+
+#[cfg(feature = "io")]
 impl From<TryLockError> for ErrorKind {
     fn from(error: TryLockError) -> Self {
         match error {
             TryLockError::WouldBlock => ErrorKind::Busy,
             TryLockError::Error(error) => error.into(),
+        }
+    }
+}
+
+#[cfg(feature = "rustix")]
+impl From<Errno> for ErrorKind {
+    fn from(errno: Errno) -> Self {
+        IoError::from(errno).into()
+    }
+}
+
+#[cfg(feature = "composefs")]
+impl From<RepositoryOpenError> for ErrorKind {
+    fn from(error: RepositoryOpenError) -> Self {
+        match error {
+            RepositoryOpenError::MetadataMissing | RepositoryOpenError::OldFormatRepository => {
+                ErrorKind::NotInitialized
+            }
+            RepositoryOpenError::MetadataInvalid(_) => ErrorKind::ReadFailed,
+            RepositoryOpenError::Io(error) => error.into(),
+            RepositoryOpenError::AlgorithmMismatch { .. }
+            | RepositoryOpenError::UnsupportedVersion { .. }
+            | RepositoryOpenError::IncompatibleFeatures(_) => ErrorKind::Unexpected,
+        }
+    }
+}
+
+#[cfg(feature = "composefs")]
+impl From<ImageError> for ErrorKind {
+    fn from(error: ImageError) -> Self {
+        match error {
+            ImageError::NotFound(_) => ErrorKind::NotFound,
+            ImageError::InvalidFilename(_) => ErrorKind::InvalidPath,
+            ImageError::NotADirectory(_) | ImageError::IsADirectory(_) | ImageError::IsNotRegular(_) => {
+                ErrorKind::InvalidEntry
+            }
+            ImageError::LeafIdOutOfBounds(..) | ImageError::OrphanedLeaves(_) => ErrorKind::Unexpected,
+        }
+    }
+}
+
+#[cfg(feature = "composefs")]
+impl From<&EnableVerityError> for ErrorKind {
+    fn from(error: &EnableVerityError) -> Self {
+        match error {
+            EnableVerityError::FilesystemNotSupported => ErrorKind::UnsupportedFilesystem,
+            EnableVerityError::Io(error) => error.kind().into(),
+            _ => ErrorKind::Unexpected,
+        }
+    }
+}
+
+#[cfg(feature = "composefs")]
+impl From<&CompareVerityError> for ErrorKind {
+    fn from(error: &CompareVerityError) -> Self {
+        match error {
+            CompareVerityError::DigestMismatch { .. } => ErrorKind::ChecksumMismatch,
+            CompareVerityError::Measure(MeasureVerityError::FilesystemNotSupported) => ErrorKind::UnsupportedFilesystem,
+            CompareVerityError::Measure(MeasureVerityError::Io(error)) => error.kind().into(),
+            CompareVerityError::Measure(_) => ErrorKind::Unexpected,
+        }
+    }
+}
+
+#[cfg(feature = "composefs")]
+impl From<AnyhowError> for ErrorKind {
+    fn from(error: AnyhowError) -> Self {
+        if let Some(error) = error.downcast_ref::<IoError>() {
+            error.kind().into()
+        } else if let Some(errno) = error.downcast_ref::<Errno>() {
+            (*errno).into()
+        } else if let Some(error) = error.downcast_ref::<EnableVerityError>() {
+            error.into()
+        } else if let Some(error) = error.downcast_ref::<CompareVerityError>() {
+            error.into()
+        } else if error.is::<ImageNotFound>() {
+            ErrorKind::NotFound
+        } else if error.is::<ErofsReaderError>() {
+            ErrorKind::ReadFailed
+        } else {
+            ErrorKind::Unexpected
         }
     }
 }

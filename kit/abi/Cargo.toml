@@ -27,9 +27,16 @@ workspace = true
 [dependencies]
 up-macro-kit = { workspace = true }
 
-serde    = { workspace = true, optional = true }
-zerocopy = { workspace = true }
+anyhow    = { workspace = true, optional = true }
+composefs = { workspace = true, optional = true }
+rustix    = { workspace = true, optional = true }
+serde     = { workspace = true, optional = true }
+zerocopy  = { workspace = true }
 
 [features]
 default = []
 serde = ["dep:serde"]
+
+io = []
+rustix = ["dep:rustix", "io"]
+composefs = ["dep:composefs", "dep:anyhow", "rustix"]
