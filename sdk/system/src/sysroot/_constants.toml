@@ -6,6 +6,8 @@
 root_dir = "/"
 repo_dir = "composefs"
 sysroot_dir = "sysroot"
+deploys_dir = "state/deploy"
+var_dir = "state/var"
 
 # Permission set of the physical partition's top directory: only root may look
 # into the deploys and the repository it holds.

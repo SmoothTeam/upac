@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-use std::fs::{Permissions, set_permissions};
+use std::fs::{Permissions, create_dir_all, set_permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -15,7 +15,7 @@ use rustix::thread::{UnshareFlags, unshare_unsafe};
 
 use up_abi_kit::error::ErrorKind;
 
-use self::layout::{REPO_DIR, ROOT_DIR, SYSROOT_DIR, SYSROOT_ROOT_MODE};
+use self::layout::{DEPLOYS_DIR, REPO_DIR, ROOT_DIR, SYSROOT_DIR, SYSROOT_ROOT_MODE, VAR_DIR};
 
 use crate::tree::{Digest, ObjectID};
 
@@ -58,6 +58,9 @@ impl Sysroot {
 
     pub fn init(root: &Path) -> Result<Self, ErrorKind> {
         set_permissions(root, Permissions::from_mode(SYSROOT_ROOT_MODE))?;
+
+        create_dir_all(root.join(DEPLOYS_DIR))?;
+        create_dir_all(root.join(VAR_DIR))?;
 
         let (repository, _is_created) = Repository::init_path(CWD, root.join(REPO_DIR), RepositoryConfig::default())?;
 
